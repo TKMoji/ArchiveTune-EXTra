@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.playback
 
+import moe.rukamori.archivetune.MainActivity
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
@@ -88,6 +89,16 @@ class ExoDownloadService :
         return Notification
             .Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.download)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    this,
+                    0,
+                    Intent(this, MainActivity::class.java)
+                        .putExtra("navigate_to", "download_queue")
+                        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
             .setContentTitle(getString(R.string.downloading))
             .setContentText(contentText)
             .setProgress(

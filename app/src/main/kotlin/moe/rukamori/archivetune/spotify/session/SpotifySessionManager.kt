@@ -278,8 +278,8 @@ class SpotifySessionManager @Inject constructor(
         return runCatching {
             val candidates = listOfNotNull(
                 context.getExternalFilesDir(null)?.let { File(it, "spotify_credentials.json") },
-                File("/sdcard/Android/data/moe.rukamori.archivetune.debug/files/spotify_credentials.json"),
-                File("/sdcard/Android/data/moe.rukamori.archivetune/files/spotify_credentials.json"),
+                File("/sdcard/Android/data/moe.moji.archivetune.debug/files/spotify_credentials.json"),
+                File("/sdcard/Android/data/moe.moji.archivetune/files/spotify_credentials.json"),
             )
             candidates.firstOrNull { it.exists() && it.length() > 0 }
         }.getOrNull()
@@ -287,7 +287,7 @@ class SpotifySessionManager @Inject constructor(
 
     fun hasSiblingCredentials(): Boolean {
         return runCatching {
-            val siblingPkg = if (context.packageName.endsWith(".debug")) "moe.rukamori.archivetune" else "moe.rukamori.archivetune.debug"
+            val siblingPkg = if (context.packageName.endsWith(".debug")) "moe.moji.archivetune" else "moe.moji.archivetune.debug"
             val siblingUri = Uri.parse("content://$siblingPkg.spotify_credentials_provider/credentials")
             context.contentResolver.query(siblingUri, null, null, null, null)?.use { cursor ->
                 cursor.moveToFirst()
@@ -357,7 +357,7 @@ class SpotifySessionManager @Inject constructor(
             val needTokensFromSibling = credentialsStore.getSavedRefreshToken().isNullOrBlank() && credentialsStore.getSavedAccessToken().isNullOrBlank()
             if (!credentialsFile.exists() || credentialsFile.length() <= 0 || needTokensFromSibling) {
                 runCatching {
-                    val siblingPkg = if (context.packageName.endsWith(".debug")) "moe.rukamori.archivetune" else "moe.rukamori.archivetune.debug"
+                    val siblingPkg = if (context.packageName.endsWith(".debug")) "moe.moji.archivetune" else "moe.moji.archivetune.debug"
                     val siblingUri = Uri.parse("content://$siblingPkg.spotify_credentials_provider/credentials")
                     context.contentResolver.query(siblingUri, null, null, null, null)?.use { cursor ->
                         if (cursor.moveToFirst()) {

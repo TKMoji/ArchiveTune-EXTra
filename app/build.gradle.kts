@@ -5,7 +5,6 @@ import java.util.UUID
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.baselineprofile)
     alias(libs.plugins.hilt)
     alias(libs.plugins.kotlin.ksp)
     alias(libs.plugins.kotlin.serialization)
@@ -67,7 +66,7 @@ android {
     compileSdkMinor = 2
 
     defaultConfig {
-    applicationId = "moe.rukamori.archivetune"
+    applicationId = "moe.moji.archivetune"
         minSdk = 26
         targetSdk = 37
         versionCode = 181
@@ -516,9 +515,6 @@ dependencies {
 
     coreLibraryDesugaring(libs.desugaring)
 
-    implementation(libs.androidx.profileinstaller)
-    baselineProfile(project(":baselineprofile"))
-
     implementation(libs.timber)
     implementation(files("libs/jna-5.17.0.jar"))
     testImplementation(files("libs/jna-5.17.0.jar"))
@@ -534,10 +530,6 @@ dependencies {
 
     // [FIX-ZCODE] donor parity: audio tag writing for ExportDownloadedSongsScreen
     implementation("com.github.RouHim:jaudiotagger:1.4.31")
-}
-
-baselineProfile {
-    dexLayoutOptimization = true
 }
 
 val autoMixCrate = layout.projectDirectory.dir("native/automix")

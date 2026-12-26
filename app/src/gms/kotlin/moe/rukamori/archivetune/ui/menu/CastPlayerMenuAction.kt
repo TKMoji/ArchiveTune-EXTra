@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.menu
 
+import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -68,7 +69,8 @@ import moe.rukamori.archivetune.utils.rememberPreference
 @Composable
 fun rememberCastPlayerMenuAction(): NewAction? {
     val (showCast) = rememberPreference(ShowCastInPlayerMenuKey, true)
-    if (!showCast) return null
+    val (blockExternal) = rememberPreference(BlockExternalDevicesKey, false)
+    if (!showCast || blockExternal) return null
 
     val context = LocalContext.current
     val viewModel: CastViewModel = viewModel()

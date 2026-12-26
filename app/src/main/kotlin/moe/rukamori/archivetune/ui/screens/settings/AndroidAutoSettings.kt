@@ -9,6 +9,11 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.ui.component.RestartNoticeBar
+import moe.rukamori.archivetune.ui.component.RestartNotice
+import moe.rukamori.archivetune.cast.CastPlaybackRepositoryLocator
+import moe.rukamori.archivetune.utils.rememberPreference
+import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -123,6 +128,7 @@ private fun AndroidAutoSettingsContent(
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
+        bottomBar = { RestartNoticeBar() },
         modifier = modifier.windowInsetsPadding(WindowInsets.safeDrawing),
         topBar = {
             TopAppBar(
@@ -169,6 +175,25 @@ private fun AndroidAutoSettingsBody(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = SettingsDimensions.ScreenBottomPadding),
     ) {
+        val context = LocalContext.current
+        val (blockExternal, onBlockExternalChange) =
+            rememberPreference(BlockExternalDevicesKey, defaultValue = false)
+        PreferenceGroup(title = stringResource(R.string.android_auto_connection)) {
+            item {
+                SwitchPreference(
+                    title = { Text(stringResource(R.string.block_external_devices)) },
+                    description = stringResource(R.string.block_external_devices_desc),
+                    icon = { Icon(painterResource(R.drawable.security), null) },
+                    checked = blockExternal,
+                    onCheckedChange = { enabled ->
+                        RestartNotice.onChanged(R.string.restart_name_external_devices, blockExternal, enabled)
+                        onBlockExternalChange(enabled)
+                        if (enabled) CastPlaybackRepositoryLocator.get(context).disconnect()
+                    },
+                )
+            }
+        }
+
         AndroidAutoConnectionPreferences(snapshot = model.snapshot, onAction = onAction)
 
         PreferenceGroup(title = stringResource(R.string.android_auto_content)) {

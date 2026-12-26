@@ -127,7 +127,6 @@ import moe.rukamori.archivetune.constants.SliderStyle
 import moe.rukamori.archivetune.constants.SliderStyleKey
 import moe.rukamori.archivetune.constants.SwipeSensitivityKey
 import moe.rukamori.archivetune.constants.SwipeThumbnailKey
-import moe.rukamori.archivetune.constants.SwipeToSongKey
 import moe.rukamori.archivetune.constants.ThumbnailCornerRadiusKey
 import moe.rukamori.archivetune.constants.UiScaleFactorKey
 import moe.rukamori.archivetune.constants.WallpaperExtractionFailedKey
@@ -288,11 +287,6 @@ internal fun AppearanceDetailSettings(
             defaultValue = GridItemSize.SMALL,
         )
 
-    val (swipeToSong, onSwipeToSongChange) =
-        rememberPreference(
-            SwipeToSongKey,
-            defaultValue = false,
-        )
 
     val (showTagsInLibrary, onShowTagsInLibraryChange) =
         rememberPreference(
@@ -1451,16 +1445,6 @@ internal fun AppearanceDetailSettings(
                             icon = { Icon(painterResource(R.drawable.filter_alt), null) },
                             checked = showTagsInLibrary,
                             onCheckedChange = onShowTagsInLibraryChange,
-                        )
-                    }
-
-                    item {
-                        SwitchPreference(
-                            modifier = preferencePositions.modifierFor("swipe_to_song"),
-                            title = { Text(stringResource(R.string.swipe_song_to_add)) },
-                            icon = { Icon(painterResource(R.drawable.swipe), null) },
-                            checked = swipeToSong,
-                            onCheckedChange = onSwipeToSongChange,
                         )
                     }
 

@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.connect
 
+import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -328,6 +329,9 @@ class ConnectManager
                     val token = prefs[ConnectTokenKey]
                     val host = prefs[ConnectHostKey]
                     _isPaired.value = !token.isNullOrBlank() && !host.isNullOrBlank()
+                    if (prefs[BlockExternalDevicesKey] == true && _connectionStatus.value != ConnectConnectionStatus.DISCONNECTED) {
+                        disconnect()
+                    }
                     if (_isPaired.value && (prefs[ConnectEnabledKey] != false)) {
                         connectIfPaired()
                     }
@@ -810,7 +814,7 @@ class ConnectManager
                         val host = prefs[ConnectHostKey]
                         val port = prefs[ConnectPortKey] ?: CONNECT_DEFAULT_PORT
                         val token = prefs[ConnectTokenKey]
-                        val enabled = prefs[ConnectEnabledKey] ?: true
+                        val enabled = (prefs[ConnectEnabledKey] ?: true) && prefs[BlockExternalDevicesKey] != true
                         val enableLiveSync = prefs[ConnectLiveSyncKey] == true
                         synchronized(this@ConnectManager) {
                             if (connectionJob !== owner) return@launch

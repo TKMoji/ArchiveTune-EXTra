@@ -33,7 +33,7 @@ internal fun appearanceSearchRoute(setting: String?): String =
             "settings/appearance_studio?scrollTo=$setting"
         "home_feed_style", "show_home_category_chips", "default_open_tab", "minimal_home_mode",
         "show_mix_song_titles", "quick_picks_display_mode" -> AppearanceDetailPage.HOME.route(setting)
-        "backdrop_blur", "backdrop_blur_amount", "swipe_to_song", "album_large_cover",
+        "backdrop_blur", "backdrop_blur_amount", "album_large_cover",
         "default_lib_chips", "arrange_library_chips", "arrange_playlist_tags", "manage_playlist_tags" ->
             AppearanceDetailPage.LIBRARY.route(setting)
         "font_preference", "custom_font", "ui_scale", "app_language", "hide_status_bar", "hide_scrollbar",

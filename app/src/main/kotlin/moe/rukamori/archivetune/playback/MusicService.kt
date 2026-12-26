@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.playback
 
+import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
 import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -1300,7 +1301,9 @@ class MusicService :
                 }
         castPlaybackRepository = CastPlaybackRepositoryLocator.get(this)
         player =
-            castPlaybackRepository
+            if (dataStore.get(BlockExternalDevicesKey, false)) {
+                localPlayer
+            } else castPlaybackRepository
                 .createPlayer(
                     context = this,
                     localPlayer = localPlayer,

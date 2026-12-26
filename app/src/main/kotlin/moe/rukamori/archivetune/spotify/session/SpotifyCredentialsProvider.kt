@@ -45,8 +45,8 @@ class SpotifyCredentialsProvider : ContentProvider() {
         if (callerUid != Process.myUid()) {
             val callerPackages = ctx.packageManager.getPackagesForUid(callerUid).orEmpty()
             val isAuthorized = callerPackages.any { pkg ->
-                pkg == "moe.rukamori.archivetune" ||
-                    pkg == "moe.rukamori.archivetune.debug" ||
+                pkg == "moe.moji.archivetune" ||
+                    pkg == "moe.moji.archivetune.debug" ||
                     ctx.packageManager.checkSignatures(ctx.packageName, pkg) == PackageManager.SIGNATURE_MATCH
             }
             if (!isAuthorized) {

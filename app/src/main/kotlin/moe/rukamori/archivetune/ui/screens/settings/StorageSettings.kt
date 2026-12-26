@@ -9,6 +9,8 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.ui.component.RestartNoticeBar
+import moe.rukamori.archivetune.ui.component.RestartNotice
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -247,6 +249,7 @@ fun StorageSettings(
         }
     }
     Scaffold(
+        bottomBar = { RestartNoticeBar() },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.storage)) },
@@ -355,7 +358,10 @@ fun StorageSettings(
                                 else -> formatFileSize(cacheSizeMegabytesToBytes(it))
                             }
                         },
-                        onValueSelected = onMaxSongCacheSizeChange,
+                        onValueSelected = { value ->
+                            RestartNotice.onChanged(R.string.restart_name_song_cache, maxSongCacheSize, value)
+                            onMaxSongCacheSizeChange(value)
+                        },
                     )
                 }
                 item(visible = maxSongCacheSize > 0) {
@@ -421,7 +427,10 @@ fun StorageSettings(
                                 else -> formatFileSize(cacheSizeMegabytesToBytes(it))
                             }
                         },
-                        onValueSelected = onMaxImageCacheSizeChange,
+                        onValueSelected = { value ->
+                            RestartNotice.onChanged(R.string.restart_name_image_cache, maxImageCacheSize, value)
+                            onMaxImageCacheSizeChange(value)
+                        },
                     )
                 }
                 item(visible = maxImageCacheSize > 0) {

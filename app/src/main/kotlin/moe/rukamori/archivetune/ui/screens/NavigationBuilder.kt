@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.screens
 
+import moe.rukamori.archivetune.ui.screens.downloads.DownloadQueueScreen
 import android.net.Uri
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.AnimatedContentScope
@@ -598,6 +599,9 @@ fun NavGraphBuilder.navigationBuilder(
         arguments = listOf(navArgument("scrollTo") { type = NavType.StringType; nullable = true; defaultValue = null }),
     ) {
         DownloadsSettings(navController, scrollTo = it.savedStateHandle["scrollTo"])
+    }
+    composable("download_queue") {
+        DownloadQueueScreen(navController)
     }
     composable("settings/backup_restore") {
         BackupAndRestore(navController)

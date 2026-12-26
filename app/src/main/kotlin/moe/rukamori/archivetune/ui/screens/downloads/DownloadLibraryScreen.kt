@@ -188,6 +188,7 @@ fun DownloadLibraryScreen(
         onShowOfflineBatchSummary = viewModel::openOfflineBatchAuditSummary,
         snackbarHostState = snackbarHostState,
         showAuditBadges = showAuditBadges,
+        onOpenQueue = { navController.navigate("download_queue") },
         onBack = navController::navigateUp,
         onBackToMain = navController::backToMain,
         onActivateSearch = viewModel::activateSearch,
@@ -261,6 +262,7 @@ private fun DownloadLibraryScreenContent(
     onShowOfflineBatchSummary: () -> Unit,
     snackbarHostState: SnackbarHostState,
     showAuditBadges: Boolean,
+    onOpenQueue: () -> Unit,
     onBack: () -> Unit,
     onBackToMain: () -> Unit,
     onActivateSearch: () -> Unit,
@@ -379,6 +381,12 @@ private fun DownloadLibraryScreenContent(
                                 }
                             },
                             actions = {
+                                IconButton(onClick = { onOpenQueue() }) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.download),
+                                        contentDescription = stringResource(R.string.download_queue),
+                                    )
+                                }
                                 IconButton(onClick = onActivateSearch) {
                                     Icon(
                                         painter = painterResource(R.drawable.search),

@@ -1234,4 +1234,17 @@
     <string name="mascot_chatter_talkative">Talkative</string>
     <string name="external_link_track_not_found">Couldn\'t find this track on YouTube Music</string>
     <string name="external_link_not_supported">This link type isn\'t supported yet (tracks and Spotify playlists only)</string>
+    <string name="download_queue">Download queue</string>
+    <string name="download_queue_empty">Nothing is downloading</string>
+    <string name="download_queue_downloading">Downloading</string>
+    <string name="download_queue_waiting">Waiting</string>
+    <string name="download_queue_failed">Failed</string>
+    <string name="download_queue_cancel_all">Cancel all</string>
+    <string name="block_external_devices">Disable Cast, car and device connections</string>
+    <string name="block_external_devices_desc">Blocks Google Cast, Android Auto, Automotive and ArchiveTune Connect. Bluetooth keeps working.</string>
+    <string name="setting_needs_restart">%1$s needs the app to restart</string>
+    <string name="restart_app">Restart app</string>
+    <string name="restart_name_external_devices">Disable device connections</string>
+    <string name="restart_name_song_cache">Song cache size</string>
+    <string name="restart_name_image_cache">Image cache size</string>
 </resources>

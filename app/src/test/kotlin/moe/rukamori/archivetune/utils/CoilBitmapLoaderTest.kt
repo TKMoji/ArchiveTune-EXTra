@@ -58,7 +58,7 @@ class CoilBitmapLoaderTest {
 
     @Test
     fun preservesLocalContentAndFileUrisWithoutExtraCandidates() {
-        val contentUri = "content://moe.rukamori.archivetune.FileProvider/local_artwork/123.jpg"
+        val contentUri = "content://moe.moji.archivetune.FileProvider/local_artwork/123.jpg"
         assertEquals(listOf(contentUri), buildArtworkCandidateUrls(contentUri))
         assertEquals(emptyList<String>(), buildArtworkCandidateUrls("   "))
     }

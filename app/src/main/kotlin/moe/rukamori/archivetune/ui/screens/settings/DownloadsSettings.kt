@@ -337,6 +337,13 @@ fun DownloadsSettings(
             ) {
                 item {
                     PreferenceEntry(
+                        title = { Text(stringResource(R.string.download_queue)) },
+                        icon = { Icon(painterResource(R.drawable.download), contentDescription = null) },
+                        onClick = { navController.navigate("download_queue") },
+                    )
+                }
+                item {
+                    PreferenceEntry(
                         modifier = positions.modifierFor("clear_all_downloads"),
                         title = { Text(stringResource(R.string.clear_all_downloads)) },
                         description = stringResource(R.string.clear_downloads_dialog),

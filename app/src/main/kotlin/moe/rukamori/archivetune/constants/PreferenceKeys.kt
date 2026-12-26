@@ -770,6 +770,7 @@ val PauseListenHistoryKey = booleanPreferencesKey("pauseListenHistory")
 val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
 
 val SyncPlaybackToYouTubeHistoryKey = booleanPreferencesKey("syncPlaybackToYouTubeHistory")
+val BlockExternalDevicesKey = booleanPreferencesKey("blockExternalDevices")
 val DisableScreenshotKey = booleanPreferencesKey("disableScreenshot")
 
 val LastFmPreferYtThumbnailsKey = booleanPreferencesKey("lastfmPreferYtThumbnails")

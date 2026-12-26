@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.playback
 
+import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
@@ -129,6 +130,9 @@ class MediaLibrarySessionCallback
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
+            if (context.dataStore.get(BlockExternalDevicesKey, false) && isCarController(session, controller)) {
+                return MediaSession.ConnectionResult.reject()
+            }
             val connectionResult = super.onConnect(session, controller)
             val availableSessionCommands = connectionResult.availableSessionCommands
                 .buildUpon()
