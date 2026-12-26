@@ -43,6 +43,7 @@ data class SettingsItem(
     val keywords: List<String> = emptyList(),
     val children: List<SettingsChild> = emptyList(),
     val onClick: () -> Unit,
+    val enabled: Boolean = true,
     val switchControl: (@Composable () -> Unit)? = null,
 
     val hidden: Boolean = false,

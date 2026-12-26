@@ -9,6 +9,17 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.utils.dataStore
+import androidx.datastore.preferences.core.edit
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import moe.rukamori.archivetune.constants.ConnectEnabledKey
+import moe.rukamori.archivetune.constants.ShowCastInPlayerMenuKey
+import moe.rukamori.archivetune.constants.AndroidAutoMeteredArtworkKey
+import moe.rukamori.archivetune.constants.AndroidAutoMeteredPlaybackKey
+import moe.rukamori.archivetune.constants.AndroidAutoLocalSongsKey
+import moe.rukamori.archivetune.constants.AndroidAutoOnlineVoiceSearchKey
+import moe.rukamori.archivetune.constants.AndroidAutoOnlineRecommendationsKey
 import moe.rukamori.archivetune.ui.component.RestartNoticeBar
 import moe.rukamori.archivetune.ui.component.RestartNotice
 import moe.rukamori.archivetune.cast.CastPlaybackRepositoryLocator
@@ -176,6 +187,7 @@ private fun AndroidAutoSettingsBody(
                 .padding(bottom = SettingsDimensions.ScreenBottomPadding),
     ) {
         val context = LocalContext.current
+        val scope = rememberCoroutineScope()
         val (blockExternal, onBlockExternalChange) =
             rememberPreference(BlockExternalDevicesKey, defaultValue = false)
         PreferenceGroup(title = stringResource(R.string.android_auto_connection)) {
@@ -188,7 +200,22 @@ private fun AndroidAutoSettingsBody(
                     onCheckedChange = { enabled ->
                         RestartNotice.onChanged(R.string.restart_name_external_devices, blockExternal, enabled)
                         onBlockExternalChange(enabled)
-                        if (enabled) CastPlaybackRepositoryLocator.get(context).disconnect()
+                        if (enabled) {
+                            CastPlaybackRepositoryLocator.get(context).disconnect()
+                            scope.launch {
+                                context.dataStore.edit { prefs ->
+                                    listOf(
+                                        ShowCastInPlayerMenuKey,
+                                        ConnectEnabledKey,
+                                        AndroidAutoOnlineRecommendationsKey,
+                                        AndroidAutoOnlineVoiceSearchKey,
+                                        AndroidAutoLocalSongsKey,
+                                        AndroidAutoMeteredPlaybackKey,
+                                        AndroidAutoMeteredArtworkKey,
+                                    ).forEach { prefs[it] = false }
+                                }
+                            }
+                        }
                     },
                 )
             }
@@ -202,11 +229,11 @@ private fun AndroidAutoSettingsBody(
                     title = { Text(stringResource(R.string.android_auto_online_recommendations)) },
                     description = stringResource(R.string.android_auto_online_recommendations_desc),
                     icon = { Icon(painterResource(R.drawable.discover_tune), null) },
-                    checked = configuration.onlineRecommendations,
+                    checked = configuration.onlineRecommendations && !blockExternal,
                     onCheckedChange = remember(onAction) {
                         { onAction(AndroidAutoSettingsAction.SetOnlineRecommendations(it)) }
                     },
-                    isEnabled = !model.busy,
+                    isEnabled = !model.busy && !blockExternal,
                 )
             }
             item {
@@ -214,11 +241,11 @@ private fun AndroidAutoSettingsBody(
                     title = { Text(stringResource(R.string.android_auto_online_voice_search)) },
                     description = stringResource(R.string.android_auto_online_voice_search_desc),
                     icon = { Icon(painterResource(R.drawable.mic), null) },
-                    checked = configuration.onlineVoiceSearch,
+                    checked = configuration.onlineVoiceSearch && !blockExternal,
                     onCheckedChange = remember(onAction) {
                         { onAction(AndroidAutoSettingsAction.SetOnlineVoiceSearch(it)) }
                     },
-                    isEnabled = !model.busy,
+                    isEnabled = !model.busy && !blockExternal,
                 )
             }
             item {
@@ -233,7 +260,7 @@ private fun AndroidAutoSettingsBody(
                             },
                         ),
                     icon = { Icon(painterResource(R.drawable.library_music), null) },
-                    checked = configuration.localSongs,
+                    checked = configuration.localSongs && !blockExternal,
                     onCheckedChange = remember(onAction, model.snapshot.hasLocalAudioPermission) {
                         { enabled ->
                             onAction(AndroidAutoSettingsAction.SetLocalSongs(enabled))
@@ -242,7 +269,7 @@ private fun AndroidAutoSettingsBody(
                             }
                         }
                     },
-                    isEnabled = !model.busy,
+                    isEnabled = !model.busy && !blockExternal,
                 )
             }
         }
@@ -253,11 +280,11 @@ private fun AndroidAutoSettingsBody(
                     title = { Text(stringResource(R.string.android_auto_metered_playback)) },
                     description = stringResource(R.string.android_auto_metered_playback_desc),
                     icon = { Icon(painterResource(R.drawable.android_cell), null) },
-                    checked = configuration.meteredPlayback,
+                    checked = configuration.meteredPlayback && !blockExternal,
                     onCheckedChange = remember(onAction) {
                         { onAction(AndroidAutoSettingsAction.SetMeteredPlayback(it)) }
                     },
-                    isEnabled = !model.busy,
+                    isEnabled = !model.busy && !blockExternal,
                 )
             }
             item {
@@ -265,11 +292,11 @@ private fun AndroidAutoSettingsBody(
                     title = { Text(stringResource(R.string.android_auto_metered_artwork)) },
                     description = stringResource(R.string.android_auto_metered_artwork_desc),
                     icon = { Icon(painterResource(R.drawable.image), null) },
-                    checked = configuration.meteredArtwork,
+                    checked = configuration.meteredArtwork && !blockExternal,
                     onCheckedChange = remember(onAction) {
                         { onAction(AndroidAutoSettingsAction.SetMeteredArtwork(it)) }
                     },
-                    isEnabled = !model.busy,
+                    isEnabled = !model.busy && !blockExternal,
                 )
             }
         }
@@ -297,7 +324,7 @@ private fun AndroidAutoSettingsBody(
                             )
                         }
                     },
-                    isEnabled = !model.busy,
+                    isEnabled = !model.busy && !blockExternal,
                 )
             }
             item {
@@ -322,7 +349,7 @@ private fun AndroidAutoSettingsBody(
                             )
                         }
                     },
-                    isEnabled = !model.busy,
+                    isEnabled = !model.busy && !blockExternal,
                 )
             }
         }

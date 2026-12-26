@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -154,11 +155,13 @@ fun IntegrationScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = SettingsDimensions.ScreenBottomPadding),
         ) {
+            val (blockExternal) = rememberPreference(BlockExternalDevicesKey, false)
             PreferenceGroup(title = stringResource(R.string.general)) {
                 item {
                     PreferenceEntry(
                         title = { Text("ArchiveTune Connect") },
-                        description = "Desktop remote control, playback handoff, and unified stats",
+                        description = if (blockExternal) stringResource(R.string.blocked_hint) else "Desktop remote control, playback handoff, and unified stats",
+                        isEnabled = !blockExternal,
                         icon = { Icon(painterResource(R.drawable.cast_connected), null) },
                         onClick = {
                             navController.navigate("settings/connect")

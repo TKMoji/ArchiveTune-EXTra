@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -134,6 +135,7 @@ fun PlayerSettings(
     scrollTo: String? = null,
 ) {
     val (showCast, setShowCast) = rememberPreference(ShowCastInPlayerMenuKey, true)
+    val (blockExternal) = rememberPreference(BlockExternalDevicesKey, false)
     val (showConnectInPlayer, setShowConnectInPlayer) = rememberPreference(ShowConnectInPlayerKey, true)
     val (pinnedActionsRaw, onPinnedActionsRawChange) =
         rememberPreference(
@@ -624,8 +626,10 @@ fun PlayerSettings(
                         ) {
                             SwitchPreference(
                                 title = { Text(stringResource(R.string.show_cast_in_player_menu)) },
-                                checked = showCast,
+                                checked = showCast && !blockExternal,
                                 onCheckedChange = setShowCast,
+                                isEnabled = !blockExternal,
+                                description = if (blockExternal) stringResource(R.string.blocked_hint) else null,
                             )
                         }
                     }

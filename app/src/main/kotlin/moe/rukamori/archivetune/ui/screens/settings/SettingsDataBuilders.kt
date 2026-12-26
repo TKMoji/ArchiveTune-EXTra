@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
 import moe.rukamori.archivetune.constants.BitPerfectOutputKey
 import moe.rukamori.archivetune.constants.BitPerfectNativeRateKey
 import moe.rukamori.archivetune.ui.component.SpringySwitch
@@ -226,8 +227,11 @@ private fun SearchResultSwitch(
     defaultValue: Boolean,
 ) {
     val (checked, onCheckedChange) = rememberPreference(key, defaultValue)
+    val (blockExternal) = rememberPreference(BlockExternalDevicesKey, false)
+    val blocked = blockExternal && key.name == "showCastInPlayerMenu"
     SpringySwitch(
-        checked = checked,
+        checked = checked && !blocked,
+        enabled = !blocked,
         onCheckedChange = onCheckedChange,
     )
 }
@@ -418,12 +422,14 @@ fun buildSettingsGroups(
             keywords = listOf("stats", "statistics", "listening", "history", "top", "most played", "time"),
             onClick = { navController.navigate("stats") },
         )
+    val (blockExternal) = rememberPreference(BlockExternalDevicesKey, false)
     val connectPc =
         SettingsItem(
             key = "connect_pc",
             icon = painterResource(R.drawable.cast_connected),
             title = "ArchiveTune Connect",
-            subtitle = connectSummary,
+            subtitle = if (blockExternal) stringResource(R.string.blocked_hint) else connectSummary,
+            enabled = !blockExternal,
             accentColor = SettingsIconPalette.AndroidAuto,
             keywords = listOf("connect", "pc", "desktop", "sync", "handoff", "remote", "qr", "pair", "пк", "синхронизация"),
             onClick = { navController.navigate("settings/connect") },

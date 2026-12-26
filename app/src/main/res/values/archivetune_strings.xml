@@ -1247,4 +1247,5 @@
     <string name="restart_name_external_devices">Disable device connections</string>
     <string name="restart_name_song_cache">Song cache size</string>
     <string name="restart_name_image_cache">Image cache size</string>
+    <string name="blocked_hint">Turn off “Disable device connections” in Android Auto settings to use this</string>
 </resources>

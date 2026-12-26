@@ -340,11 +340,13 @@ fun SettingsSegmentedItem(
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale
+                    alpha = if (item.enabled) 1f else 0.4f
                 }.clip(shape)
                 .focusable()
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
+                    enabled = item.enabled,
                     onClick = item.onClick,
                 ),
         shape = shape,
