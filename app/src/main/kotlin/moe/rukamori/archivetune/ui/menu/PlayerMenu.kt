@@ -879,13 +879,16 @@ fun PlayerMenu(
                     }
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.now_playing),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        val playingMetadata by playerConnection.mediaMetadata.collectAsState()
+                        if (playingMetadata?.id == mediaMetadata.id) {
+                            Text(
+                                text = stringResource(R.string.now_playing),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         Text(
                             text = nowPlayingTitle,
                             style = MaterialTheme.typography.titleMedium,
