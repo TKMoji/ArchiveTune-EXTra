@@ -1300,10 +1300,11 @@ class MusicService :
                     setOffloadEnabled(false)
                 }
         castPlaybackRepository = CastPlaybackRepositoryLocator.get(this)
-        player =
+        val basePlayer =
             if (dataStore.get(BlockExternalDevicesKey, false)) {
                 localPlayer
-            } else castPlaybackRepository
+            } else {
+                castPlaybackRepository
                 .createPlayer(
                     context = this,
                     localPlayer = localPlayer,
@@ -1323,7 +1324,11 @@ class MusicService :
                                         ?.let(castMimeTypeCache::get)
                                     ?: castMimeTypeCache.get(mediaItem.mediaId)
                         },
-                ).apply {
+                )
+            }
+        player =
+            basePlayer
+                .apply {
                     addListener(this@MusicService)
                     sleepTimer = SleepTimer(
                         scope = scope,
