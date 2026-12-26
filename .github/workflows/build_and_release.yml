@@ -110,8 +110,24 @@ jobs:
       - name: Build Release APKs
         shell: bash
         run: |
-          ./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.parallel=false :app:assembleGmsMobileUniversalRelease
-          ./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.parallel=false :app:assembleGmsMobileArm64Release
+          G="./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.parallel=false"
+          VER="${{ steps.version_step.outputs.version }}"
+          CURRENT=moe.moji.archivetune
+          mkdir -p release_assets
+          for ID in moe.moji.archivetune nya.moji.archivetune; do
+            # Switch every hardcoded package name (build file, shortcuts, manifest, Spotify)
+            if [ "$ID" != "$CURRENT" ]; then
+              grep -rlI "${CURRENT//./\\.}" app/src app/build.gradle.kts | xargs sed -i "s/${CURRENT//./\\.}/$ID/g"
+              CURRENT=$ID
+            fi
+            rm -rf app/build/outputs/apk
+            $G :app:assembleGmsMobileUniversalRelease
+            $G :app:assembleGmsMobileArm64Release
+            PREFIX="release_assets/ArchiveTune-v${VER}-${ID%%.*}"
+            find app/build/outputs/apk -iname "*universal*release*.apk" -exec cp {} "$PREFIX-universal.apk" \;
+            find app/build/outputs/apk -iname "*arm64*release*.apk" -exec cp {} "$PREFIX-arm64-v8a.apk" \;
+            find app/build/outputs/mapping -name "mapping.txt" -exec cp {} "release_assets/mapping-v${VER}-${ID%%.*}.txt" \;
+          done
           if [ -d cleaner ]; then
             chmod +x cleaner/gradlew
             (cd cleaner && ./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.parallel=false :app:assembleRelease) || true
@@ -129,17 +145,6 @@ jobs:
           mkdir -p release_assets
           VER="${{ steps.version_step.outputs.version }}"
 
-          # Universal APK
-          find app/build/outputs/apk -iname "*universal*release*.apk" -exec cp {} release_assets/ArchiveTune-v${VER}-universal.apk \;
-
-          # Arm64-v8a APK
-          find app/build/outputs/apk -iname "*arm64*release*.apk" -exec cp {} release_assets/ArchiveTune-v${VER}-arm64-v8a.apk \;
-
-          # Fallback if specific pattern was not matched
-          if [ ! -f release_assets/ArchiveTune-v${VER}-universal.apk ]; then
-            find app/build/outputs/apk -name "*universal*.apk" -exec cp {} release_assets/ArchiveTune-v${VER}-universal.apk \;
-          fi
-
           # ArchiveTune Cleaner APK
           if [ -d cleaner/app/build/outputs/apk/release ]; then
             CLEANER_APK=$(find cleaner/app/build/outputs/apk/release -name "*.apk" | head -n 1)
@@ -147,9 +152,6 @@ jobs:
               cp "$CLEANER_APK" release_assets/ArchiveTune-Cleaner-v1.0.apk
             fi
           fi
-
-          # ProGuard / R8 Mapping
-          find app/build/outputs/mapping -name "mapping.txt" -exec cp {} release_assets/mapping-v${VER}.txt \;
 
           # Generate SHA-256 Checksums
           cd release_assets
