@@ -16,6 +16,16 @@ on:
         description: 'Release Title (e.g. ArchiveTune v16.0)'
         required: false
         default: ''
+      package:
+        description: 'Package to build'
+        type: choice
+        options: [both, moe, nya]
+        default: both
+      apk_type:
+        description: 'APK type to build'
+        type: choice
+        options: [both, arm64, universal]
+        default: both
       is_prerelease:
         description: 'Mark as Pre-release'
         type: boolean
@@ -84,7 +94,7 @@ jobs:
           if [ -n "$INPUT_TITLE" ]; then
             TITLE="$INPUT_TITLE"
           else
-            TITLE="ArchiveTune v$DISPLAY_VER"
+            TITLE="ArchiveTune-EXTra v$DISPLAY_VER"
           fi
 
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
@@ -97,9 +107,8 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            mkdir -p app/keystore cleaner/app/keystore
+            mkdir -p app/keystore
             echo "$KEYSTORE_BASE64" | base64 -d > app/keystore/release.keystore
-            cp app/keystore/release.keystore cleaner/app/keystore/release.keystore
           else
             echo "::warning::KEYSTORE_BASE64 secret missing - APK will be signed with a random debug key"
           fi
@@ -114,24 +123,24 @@ jobs:
           VER="${{ steps.version_step.outputs.version }}"
           CURRENT=moe.moji.archivetune
           mkdir -p release_assets
-          for ID in moe.moji.archivetune nya.moji.archivetune; do
+          PACKAGE="${{ github.event.inputs.package || 'both' }}"
+          APK_TYPE="${{ github.event.inputs.apk_type || 'both' }}"
+          IDS="moe.moji.archivetune nya.moji.archivetune"
+          if [ "$PACKAGE" != "both" ]; then IDS="$PACKAGE.moji.archivetune"; fi
+          for ID in $IDS; do
             # Switch every hardcoded package name (build file, shortcuts, manifest, Spotify)
             if [ "$ID" != "$CURRENT" ]; then
               grep -rlI "${CURRENT//./\\.}" app/src app/build.gradle.kts | xargs sed -i "s/${CURRENT//./\\.}/$ID/g"
               CURRENT=$ID
             fi
             rm -rf app/build/outputs/apk
-            $G :app:assembleGmsMobileUniversalRelease
-            $G :app:assembleGmsMobileArm64Release
+            if [ "$APK_TYPE" != "arm64" ]; then $G :app:assembleGmsMobileUniversalRelease; fi
+            if [ "$APK_TYPE" != "universal" ]; then $G :app:assembleGmsMobileArm64Release; fi
             PREFIX="release_assets/ArchiveTune-v${VER}-${ID%%.*}"
             find app/build/outputs/apk -iname "*universal*release*.apk" -exec cp {} "$PREFIX-universal.apk" \;
             find app/build/outputs/apk -iname "*arm64*release*.apk" -exec cp {} "$PREFIX-arm64-v8a.apk" \;
             find app/build/outputs/mapping -name "mapping.txt" -exec cp {} "release_assets/mapping-v${VER}-${ID%%.*}.txt" \;
           done
-          if [ -d cleaner ]; then
-            chmod +x cleaner/gradlew
-            (cd cleaner && ./gradlew --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.parallel=false :app:assembleRelease) || true
-          fi
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || secrets.KEYSTORE_PASSWORD }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -144,14 +153,6 @@ jobs:
         run: |
           mkdir -p release_assets
           VER="${{ steps.version_step.outputs.version }}"
-
-          # ArchiveTune Cleaner APK
-          if [ -d cleaner/app/build/outputs/apk/release ]; then
-            CLEANER_APK=$(find cleaner/app/build/outputs/apk/release -name "*.apk" | head -n 1)
-            if [ -n "$CLEANER_APK" ]; then
-              cp "$CLEANER_APK" release_assets/ArchiveTune-Cleaner-v1.0.apk
-            fi
-          fi
 
           # Generate SHA-256 Checksums
           cd release_assets
@@ -186,6 +187,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.version_step.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: ${{ steps.version_step.outputs.title }}
           draft: ${{ github.event.inputs.is_draft || false }}
           prerelease: ${{ github.event.inputs.is_prerelease || false }}
