@@ -7,6 +7,11 @@
 
 package moe.rukamori.archivetune.viewmodels
 
+import moe.rukamori.archivetune.utils.dataStore
+import moe.rukamori.archivetune.constants.TopIncludeLocalKey
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -36,8 +41,18 @@ class TopPlaylistViewModel
 
         @OptIn(ExperimentalCoroutinesApi::class)
         val topSongs =
-            topPeriod
-                .flatMapLatest { period ->
-                    database.mostPlayedSongs(period.toTimeMillis(), top.toInt())
+            combine(
+                topPeriod,
+                context.dataStore.data.map { it[TopIncludeLocalKey] ?: true }.distinctUntilChanged(),
+            ) { period, includeLocal -> period to includeLocal }
+                .flatMapLatest { (period, includeLocal) ->
+                    if (includeLocal) {
+                        database.mostPlayedSongs(period.toTimeMillis(), top.toInt())
+                    } else {
+                        // Filter before trimming, so the list still fills up to the top count.
+                        database
+                            .mostPlayedSongs(period.toTimeMillis(), Int.MAX_VALUE)
+                            .map { songs -> songs.filterNot { it.song.isLocal }.take(top.toInt()) }
+                    }
                 }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     }

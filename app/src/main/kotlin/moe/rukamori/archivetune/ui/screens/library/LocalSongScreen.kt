@@ -250,22 +250,36 @@ fun LocalSongScreen(
         }
     val bottomContentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding() + 20.dp
 
-    var selectedFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    var category by rememberSaveable { mutableStateOf("All") }
+    var selectedGroup by rememberSaveable { mutableStateOf<String?>(null) }
     val folderBySongId by produceState(emptyMap<String, String>(), songs) {
         value = withContext(Dispatchers.IO) { queryAudioFolders(context) }
     }
-    val folders =
-        remember(songs, folderBySongId) {
-            songs.mapNotNull { folderBySongId[it.id.substringAfterLast('/')] }.distinct().sortedBy { it.lowercase() }
+    // The folder, album or artist names each song belongs to in the chosen category.
+    val groupsBySongId =
+        remember(songs, folderBySongId, category) {
+            songs.associate { song ->
+                song.id to
+                    when (category) {
+                        "Folders" -> listOfNotNull(folderBySongId[song.id.substringAfterLast('/')])
+                        "Albums" -> listOfNotNull(song.song.albumName?.takeIf { it.isNotBlank() })
+                        "Artists" -> song.artists.map { it.name }.filter { it.isNotBlank() }
+                        else -> emptyList()
+                    }
+            }
         }
-    val activeFolder = selectedFolder?.takeIf { it in folders }
+    val groups =
+        remember(groupsBySongId) {
+            groupsBySongId.values.flatten().distinct().sortedBy { it.lowercase() }
+        }
+    val activeGroup = selectedGroup?.takeIf { it in groups }
 
-    val visibleSongs by remember(songs, query, sortType, sortDescending, collator, folderBySongId, activeFolder) {
+    val visibleSongs by remember(songs, query, sortType, sortDescending, collator, groupsBySongId, activeGroup) {
         derivedStateOf {
             val normalizedQuery = query.trim()
             val folderSongs =
-                if (activeFolder == null) songs
-                else songs.filter { folderBySongId[it.id.substringAfterLast('/')] == activeFolder }
+                if (activeGroup == null) songs
+                else songs.filter { activeGroup in groupsBySongId[it.id].orEmpty() }
             val filteredSongs =
                 if (normalizedQuery.isBlank()) {
                     folderSongs
@@ -484,24 +498,35 @@ fun LocalSongScreen(
                 )
             }
 
-            if (folders.size > 1) {
-                item(key = "folders", contentType = CONTENT_TYPE_HEADER) {
+            item(key = "categories", contentType = CONTENT_TYPE_HEADER) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(listOf("All", "Folders", "Albums", "Artists")) { name ->
+                        FilterChip(
+                            selected = category == name,
+                            onClick = {
+                                category = name
+                                selectedGroup = null
+                            },
+                            label = { Text(name) },
+                        )
+                    }
+                }
+            }
+
+            if (groups.isNotEmpty()) {
+                item(key = "groups", contentType = CONTENT_TYPE_HEADER) {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        item {
+                        items(groups) { group ->
                             FilterChip(
-                                selected = activeFolder == null,
-                                onClick = { selectedFolder = null },
-                                label = { Text("All folders") },
-                            )
-                        }
-                        items(folders) { folder ->
-                            FilterChip(
-                                selected = activeFolder == folder,
-                                onClick = { selectedFolder = folder },
-                                label = { Text(folder.substringAfterLast('/')) },
+                                selected = activeGroup == group,
+                                onClick = { selectedGroup = if (activeGroup == group) null else group },
+                                label = { Text(if (category == "Folders") group.substringAfterLast('/') else group) },
                             )
                         }
                     }

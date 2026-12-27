@@ -9,6 +9,8 @@
 
 package moe.rukamori.archivetune.ui.screens.playlist
 
+import moe.rukamori.archivetune.utils.rememberPreference
+import moe.rukamori.archivetune.constants.TopIncludeLocalKey
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -678,22 +680,41 @@ fun TopPlaylistScreen(
                         )
                     }
 
-                    if (wrappedSongs.isNotEmpty()) {
-                        androidx.compose.material3.IconButton(
-                            onClick = {
-                                menuState.show {
-                                    SelectionSongMenu(
-                                        songSelection = wrappedSongs.map { it.item },
-                                        onDismiss = menuState::dismiss,
-                                        clearAction = {},
-                                    )
-                                }
-                            },
-                        ) {
+                    val (includeLocal, onIncludeLocalChange) = rememberPreference(TopIncludeLocalKey, true)
+                    var showMore by remember { mutableStateOf(false) }
+                    Box {
+                        androidx.compose.material3.IconButton(onClick = { showMore = true }) {
                             Icon(
                                 painter = painterResource(R.drawable.more_horiz),
                                 contentDescription = stringResource(R.string.more_options),
                             )
+                        }
+                        androidx.compose.material3.DropdownMenu(
+                            expanded = showMore,
+                            onDismissRequest = { showMore = false },
+                        ) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Include local files") },
+                                trailingIcon = {
+                                    androidx.compose.material3.Checkbox(checked = includeLocal, onCheckedChange = null)
+                                },
+                                onClick = { onIncludeLocalChange(!includeLocal) },
+                            )
+                            if (wrappedSongs.isNotEmpty()) {
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text("Song actions") },
+                                    onClick = {
+                                        showMore = false
+                                        menuState.show {
+                                            SelectionSongMenu(
+                                                songSelection = wrappedSongs.map { it.item },
+                                                onDismiss = menuState::dismiss,
+                                                clearAction = {},
+                                            )
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
                 }
