@@ -845,6 +845,7 @@ private fun AboutSuccessContent(
                 )
             }
         }
+        }
     }
 }
 
@@ -1042,7 +1043,6 @@ private fun LinkChipRow(
                     )
                 },
             )
-        }
         }
     }
 }
