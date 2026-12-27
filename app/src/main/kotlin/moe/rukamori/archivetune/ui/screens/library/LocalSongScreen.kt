@@ -7,6 +7,14 @@
 
 package moe.rukamori.archivetune.ui.screens.library
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import android.provider.MediaStore
+import android.content.Context
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -242,14 +250,27 @@ fun LocalSongScreen(
         }
     val bottomContentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding() + 20.dp
 
-    val visibleSongs by remember(songs, query, sortType, sortDescending, collator) {
+    var selectedFolder by rememberSaveable { mutableStateOf<String?>(null) }
+    val folderBySongId by produceState(emptyMap<String, String>(), songs) {
+        value = withContext(Dispatchers.IO) { queryAudioFolders(context) }
+    }
+    val folders =
+        remember(songs, folderBySongId) {
+            songs.mapNotNull { folderBySongId[it.id.substringAfterLast('/')] }.distinct().sortedBy { it.lowercase() }
+        }
+    val activeFolder = selectedFolder?.takeIf { it in folders }
+
+    val visibleSongs by remember(songs, query, sortType, sortDescending, collator, folderBySongId, activeFolder) {
         derivedStateOf {
             val normalizedQuery = query.trim()
+            val folderSongs =
+                if (activeFolder == null) songs
+                else songs.filter { folderBySongId[it.id.substringAfterLast('/')] == activeFolder }
             val filteredSongs =
                 if (normalizedQuery.isBlank()) {
-                    songs
+                    folderSongs
                 } else {
-                    songs.filter { song ->
+                    folderSongs.filter { song ->
                         song.song.title.contains(normalizedQuery, ignoreCase = true) ||
                             song.song.albumName
                                 .orEmpty()
@@ -461,6 +482,30 @@ fun LocalSongScreen(
                         }
                     },
                 )
+            }
+
+            if (folders.size > 1) {
+                item(key = "folders", contentType = CONTENT_TYPE_HEADER) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        item {
+                            FilterChip(
+                                selected = activeFolder == null,
+                                onClick = { selectedFolder = null },
+                                label = { Text("All folders") },
+                            )
+                        }
+                        items(folders) { folder ->
+                            FilterChip(
+                                selected = activeFolder == folder,
+                                onClick = { selectedFolder = folder },
+                                label = { Text(folder.substringAfterLast('/')) },
+                            )
+                        }
+                    }
+                }
             }
 
             if (visibleSongs.isEmpty()) {
@@ -1410,3 +1455,29 @@ private enum class LocalSongSortType {
     ARTIST,
     ALBUM,
 }
+
+/** Maps each MediaStore audio id to the folder that holds the file. */
+private fun queryAudioFolders(context: Context): Map<String, String> =
+    runCatching {
+        val pathColumn =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) MediaStore.MediaColumns.RELATIVE_PATH
+            else MediaStore.MediaColumns.DATA
+        val result = HashMap<String, String>()
+        context.contentResolver
+            .query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.MediaColumns._ID, pathColumn),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val path = cursor.getString(1) ?: continue
+                    val folder =
+                        if (pathColumn == MediaStore.MediaColumns.DATA) path.substringBeforeLast('/')
+                        else path.trimEnd('/')
+                    if (folder.isNotEmpty()) result[cursor.getString(0)] = folder
+                }
+            }
+        result
+    }.getOrDefault(emptyMap())

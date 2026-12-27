@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.appicon
 
+import moe.rukamori.archivetune.BuildConfig
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -139,7 +140,9 @@ class AppIconRepository
                         name = null,
                         author = null,
                         githubAuthorUrl = null,
-                        previewDrawableResId = R.drawable.app_icon_small,
+                        previewDrawableResId =
+                                if (BuildConfig.APPLICATION_ID.startsWith("nya.")) R.drawable.extra_water_preview
+                                else R.drawable.extra_fire_preview,
                         isDefault = true,
                     ),
                 )

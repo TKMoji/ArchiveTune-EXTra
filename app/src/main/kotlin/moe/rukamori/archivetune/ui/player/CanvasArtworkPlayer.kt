@@ -527,6 +527,13 @@ fun CanvasArtworkPlayer(
         }
     }
 
+    LaunchedEffect(isVideoReady) {
+        reportAvailability?.invoke(isVideoReady)
+    }
+    DisposableEffect(Unit) {
+        onDispose { reportAvailability?.invoke(false) }
+    }
+
     val alpha by animateFloatAsState(
         targetValue = if (isVideoReady) 1f else 0f,
         animationSpec = tween(durationMillis = 300),

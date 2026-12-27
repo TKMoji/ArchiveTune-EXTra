@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune
 
+import moe.rukamori.archivetune.utils.RotatingDns
+import moe.rukamori.archivetune.constants.DnsFallbackKey
 import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
@@ -321,13 +323,14 @@ class App :
         applicationScope.launch(Dispatchers.IO) {
             dataStore.data
                 .map {
-                    Triple(
-                        it[EnableDnsOverHttpsKey] ?: false,
+                    listOf(
                         it[DnsOverHttpsProviderKey] ?: "Cloudflare",
                         it[stringPreferencesKey("customDnsUrl")] ?: "https://",
-                    )
+                        (it[DnsFallbackKey] ?: false).toString(),
+                    ) to (it[EnableDnsOverHttpsKey] ?: false)
                 }.distinctUntilChanged()
-                .collect { (enabled, provider, customUrl) ->
+                .collect { (values, enabled) ->
+                    val (provider, customUrl, fallback) = values
                     if (enabled) {
                         val dnsProviderUrls =
                             mapOf(
@@ -337,7 +340,14 @@ class App :
                                 "Quad9" to "https://dns.quad9.net/dns-query",
                             )
                         val url = if (provider == "Custom") customUrl else dnsProviderUrls[provider]
-                        if (!url.isNullOrBlank() && url.startsWith("https://")) {
+                        if (fallback == "true") {
+                            // Selected server first, then the others.
+                            val urls =
+                                (listOfNotNull(url) + dnsProviderUrls.values)
+                                    .filter { it.startsWith("https://") && it.length > 8 }
+                                    .distinct()
+                            runCatching { YouTube.dns = RotatingDns(urls) }
+                        } else if (!url.isNullOrBlank() && url.startsWith("https://")) {
                             runCatching {
                                 YouTube.dns = YouTube.createDnsOverHttps(url)
                             }

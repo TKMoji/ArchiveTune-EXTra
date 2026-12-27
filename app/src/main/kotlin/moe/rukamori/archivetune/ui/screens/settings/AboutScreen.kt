@@ -9,6 +9,8 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import androidx.compose.material3.Surface
+import moe.rukamori.archivetune.BuildConfig
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -731,7 +733,7 @@ private fun AboutSuccessContent(
         item(key = "fork_tabs") {
             AboutContentContainer {
                 PrimaryTabRow(selectedTabIndex = selectedTab, containerColor = Color.Transparent) {
-                    listOf("Original", "S1LOnik", "TKMoji").forEachIndexed { index, label ->
+                    listOf("Original", "S1LOnik", "Moji").forEachIndexed { index, label ->
                         Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(label) })
                     }
                 }
@@ -739,22 +741,45 @@ private fun AboutSuccessContent(
         }
 
         if (selectedTab == 1) {
-            item(key = "silonik_repo") {
+            item(key = "silonik_identity") {
                 AboutContentContainer {
-                    AboutActionListItem(
-                        title = "ArchiveTune Extended (GitHub)",
-                        iconResId = R.drawable.github,
-                        index = 0,
-                        itemCount = 1,
-                        onClick = { onOpenUri("https://github.com/S1LOnik/ArchiveTune-Extended") },
-                        modifier = Modifier.fillMaxWidth(),
+                    ForkIdentityCard(
+                        title = "ArchiveTune Extended",
+                        description = "S1LOnik’s fork of ArchiveTune, with extra features and customization. EXTra is built on it.",
                     )
+                }
+            }
+            item(key = "silonik_links") {
+                AboutContentContainer {
+                    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                        AboutActionListItem(
+                            title = "Repository",
+                            iconResId = R.drawable.github,
+                            index = 0,
+                            itemCount = 3,
+                            onClick = { onOpenUri("https://github.com/S1LOnik/ArchiveTune-Extended") },
+                        )
+                        AboutActionListItem(
+                            title = "Releases",
+                            iconResId = R.drawable.github,
+                            index = 1,
+                            itemCount = 3,
+                            onClick = { onOpenUri("https://github.com/S1LOnik/ArchiveTune-Extended/releases") },
+                        )
+                        AboutActionListItem(
+                            title = "Report a problem",
+                            iconResId = R.drawable.github,
+                            index = 2,
+                            itemCount = 3,
+                            onClick = { onOpenUri("https://github.com/S1LOnik/ArchiveTune-Extended/issues") },
+                        )
+                    }
                 }
             }
             item(key = "silonik_team") {
                 AboutContentContainer {
                     TeamMemberSection(
-                        title = "S1LOnik’s fork",
+                        title = "Developer",
                         members = model.silonikTeam,
                         onOpenUri = onOpenUri,
                         prominentFirstItem = true,
@@ -765,25 +790,50 @@ private fun AboutSuccessContent(
         }
 
         if (selectedTab == 2) {
-            item(key = "moji_repo") {
+            item(key = "moji_identity") {
+                AboutContentContainer {
+                    ForkIdentityCard(
+                        title = "ArchiveTune-EXTra",
+                        description = "Extended Extra Edition by Moji. Version ${BuildConfig.VERSION_NAME}, currently based on ArchiveTune Extended 16.7.9 by S1LOnik.",
+                    )
+                }
+            }
+            item(key = "moji_links") {
                 AboutContentContainer {
                     Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                        Text("ArchiveTune-EXTra (Extended Extra Edition) by TKMoji")
                         AboutActionListItem(
-                            title = "Repository (GitHub)",
+                            title = "Repository",
                             iconResId = R.drawable.github,
                             index = 0,
-                            itemCount = 2,
+                            itemCount = 3,
                             onClick = { onOpenUri("https://github.com/TKMoji/ArchiveTune-EXTra") },
                         )
                         AboutActionListItem(
                             title = "Releases",
                             iconResId = R.drawable.github,
                             index = 1,
-                            itemCount = 2,
+                            itemCount = 3,
                             onClick = { onOpenUri("https://github.com/TKMoji/ArchiveTune-EXTra/releases") },
                         )
+                        AboutActionListItem(
+                            title = "Report a problem",
+                            iconResId = R.drawable.github,
+                            index = 2,
+                            itemCount = 3,
+                            onClick = { onOpenUri("https://github.com/TKMoji/ArchiveTune-EXTra/issues") },
+                        )
                     }
+                }
+            }
+            item(key = "moji_team") {
+                AboutContentContainer {
+                    TeamMemberSection(
+                        title = "Developer",
+                        members = model.mojiTeam,
+                        onOpenUri = onOpenUri,
+                        prominentFirstItem = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
@@ -1042,6 +1092,30 @@ private fun LinkChipRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
+            )
+        }
+    }
+}
+
+@Composable
+private fun ForkIdentityCard(
+    title: String,
+    description: String,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

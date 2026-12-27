@@ -69,13 +69,16 @@ android {
     applicationId = "moe.moji.archivetune"
         minSdk = 26
         targetSdk = 37
-        versionCode = 181
-        versionName = "16.7.9"
+        versionCode = 182
+        versionName = "16.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
         // Prefer the stable app for pairing links when several builds are installed.
         manifestPlaceholders["connectPairingLinkPriority"] = "0"
+        // moe builds default to the fire icon, nya builds to the water icon.
+        manifestPlaceholders["appIcon"] =
+            if (applicationId.orEmpty().startsWith("nya.")) "@mipmap/ic_launcher_water" else "@mipmap/ic_launcher_fire"
 
         val lastfmApiKey =
             localProperties.getProperty("LASTFM_API_KEY")

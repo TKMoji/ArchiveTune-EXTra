@@ -100,7 +100,7 @@ class OnboardingViewModel
             val success = screenState.value as? OnboardingScreenState.Success ?: return
             val currentPageIndex = success.uiState.currentPage
             if (success.uiState.pages.getOrNull(currentPageIndex)?.id == OnboardingPageId.LOGIN) {
-                currentPage.value = currentPageIndex + 1
+                onNext()
             }
         }
 

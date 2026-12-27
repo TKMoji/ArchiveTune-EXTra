@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.constants.DnsFallbackKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -136,6 +137,7 @@ fun InternetSettings(navController: NavController) {
     val scope = rememberCoroutineScope()
 
     val (dnsOverHttpsEnabled, onDnsOverHttpsEnabledChange) = rememberPreference(key = EnableDnsOverHttpsKey, defaultValue = false)
+    val (dnsFallback, onDnsFallbackChange) = rememberPreference(key = DnsFallbackKey, defaultValue = false)
     val (dnsProvider, onDnsProviderChange) = rememberPreference(key = DnsOverHttpsProviderKey, defaultValue = "Cloudflare")
     val (customDnsUrl, onCustomDnsUrlChange) = rememberPreference(key = stringPreferencesKey("customDnsUrl"), defaultValue = "https://")
     val (proxyEnabled, onProxyEnabledChange) = rememberPreference(key = ProxyEnabledKey, defaultValue = false)
@@ -199,6 +201,16 @@ fun InternetSettings(navController: NavController) {
                         values = dnsProviders,
                         valueText = { it },
                         onValueSelected = onDnsProviderChange,
+                    )
+                }
+
+                item(visible = dnsOverHttpsEnabled) {
+                    SwitchPreference(
+                        title = { Text("Switch DNS automatically") },
+                        description = "Try the next DNS server if lookups fail or a stream stops responding",
+                        icon = { Icon(painterResource(R.drawable.website), null) },
+                        checked = dnsFallback,
+                        onCheckedChange = onDnsFallbackChange,
                     )
                 }
 

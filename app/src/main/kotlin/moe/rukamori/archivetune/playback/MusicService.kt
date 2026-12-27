@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.playback
 
+import moe.rukamori.archivetune.utils.RotatingDns
 import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
 import android.app.ActivityManager
 import android.app.Notification
@@ -8400,6 +8401,8 @@ class MusicService :
 
     override fun onPlayerError(error: PlaybackException) {
         super.onPlayerError(error)
+        // Network errors (2xxx): try another DNS server before the retry.
+        if (error.errorCode in 2000..2999) (YouTube.dns as? RotatingDns)?.rotate()
         if (handoff?.decoderFailed() == true) return
         playbackErrorRecoveryJob?.cancel()
         val failure = fallbackAttemptTracker.captureFailure(currentFallbackSlot()) ?: return

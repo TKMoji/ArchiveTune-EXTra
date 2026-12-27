@@ -59,6 +59,7 @@ data class AboutUiModel(
     val leadDeveloper: TeamMember,
     val coreTeam: TeamMemberCollection,
     val silonikTeam: TeamMemberCollection,
+    val mojiTeam: TeamMemberCollection,
     val otherContributors: TeamMemberCollection,
     val collaborators: TeamMemberCollection,
     val respecters: TeamMemberCollection,
@@ -557,6 +558,24 @@ class AboutViewModel
                         ),
                 )
 
+            val moji =
+                TeamMember(
+                    avatarUrl = "https://github.com/TKMoji.png",
+                    name = "Moji",
+                    positionResId = R.string.about_position_developers,
+                    customPosition = "Developer · EXTra",
+                    profileUrl = "https://github.com/TKMoji",
+                    links =
+                        AboutLinkCollection.of(
+                            AboutLinkUiModel(
+                                id = "github",
+                                iconResId = R.drawable.github,
+                                labelResId = R.string.about_content_desc_github,
+                                url = "https://github.com/TKMoji",
+                            ),
+                        ),
+                )
+
             val coreTeam = TeamMemberCollection.of(leadDeveloper, zionHuang)
 
             val otherContributors =
@@ -659,6 +678,7 @@ class AboutViewModel
                 leadDeveloper = leadDeveloper,
                 coreTeam = coreTeam,
                 silonikTeam = TeamMemberCollection.of(s1lonik),
+                mojiTeam = TeamMemberCollection.of(moji),
                 otherContributors = otherContributors,
                 collaborators = otherContributors,
                 respecters = TeamMemberCollection.of(zionHuang),
