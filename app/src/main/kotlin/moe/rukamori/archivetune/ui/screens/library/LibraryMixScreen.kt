@@ -8,7 +8,7 @@
 package moe.rukamori.archivetune.ui.screens.library
 
 import moe.rukamori.archivetune.ui.menu.SongMenu
-import moe.rukamori.archivetune.LocalMenuState
+import moe.rukamori.archivetune.ui.component.LocalMenuState
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.core.Spring
