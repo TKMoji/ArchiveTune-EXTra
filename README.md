@@ -8,6 +8,15 @@ A personal fork of [ArchiveTune Extended](https://github.com/S1LOnik/ArchiveTune
 
 I made changes in this fork with help from AI. It may contain mistakes, so please use it at your own discretion.
 
+## 📦 Editions
+
+| <img src="app/src/main/res/drawable-nodpi/extra_fire_preview.png" width="128" alt="Fire icon"> | <img src="app/src/main/res/drawable-nodpi/extra_water_preview.png" width="128" alt="Water icon"> |
+|:---:|:---:|
+| **🔥 Fire** | **💧 Water** |
+| `moe.moji.archivetune` | `nya.moji.archivetune` |
+
+Both have the same features and can be installed side by side. Each keeps its own data.
+
 ## ✨ What’s different in EXTra (currently)
 
 - **Download queue:** shows downloading, waiting and failed items, with cancel buttons. Open it by tapping the download notification, from the Downloads screen icon, or from Downloads settings.
@@ -16,7 +25,7 @@ I made changes in this fork with help from AI. It may contain mistakes, so pleas
 - **My Top playlist:** choose whether to include local files.
 - **Automatic DNS switching:** tries another DNS server when one fails.
 - **Diagnostics:** share app, device and log details from Developer settings.
-- **Its own identity:** fire and water icons, and its own package names, `moe.moji.archivetune` (fire) and `nya.moji.archivetune` (water), so it can be installed alongside other editions.
+- **Its own identity:** separate icons and package names, so it can be installed alongside other editions.
 
 For the full list of inherited features, see [ArchiveTune Extended](https://github.com/S1LOnik/ArchiveTune-Extended).
 
