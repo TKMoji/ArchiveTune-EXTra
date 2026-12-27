@@ -8,14 +8,12 @@ A personal fork of [ArchiveTune Extended](https://github.com/S1LOnik/ArchiveTune
 
 I made changes in this fork with help from AI. It may contain mistakes, so please use it at your own discretion.
 
-## 📦 Editions
+## 📦 Package names
 
-| <img src="app/src/main/res/drawable-nodpi/extra_fire_preview.png" width="128" alt="Fire icon"> | <img src="app/src/main/res/drawable-nodpi/extra_water_preview.png" width="128" alt="Water icon"> |
-|:---:|:---:|
-| **🔥 Fire** | **💧 Water** |
-| `moe.moji.archivetune` | `nya.moji.archivetune` |
+- `moe.moji.archivetune`
+- `nya.moji.archivetune`
 
-Both have the same features and can be installed side by side. Each keeps its own data.
+There is currently no difference in features between the two versions, only the package name and default icon. Pick whichever you prefer, or install both to use multiple accounts. Each keeps its own data.
 
 ## ✨ What’s different in EXTra (currently)
 
