@@ -7,6 +7,16 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import moe.rukamori.archivetune.BuildConfig
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import android.os.Process
+import android.os.Build
+import android.content.Intent
+import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -38,6 +48,8 @@ import moe.rukamori.archivetune.ui.utils.backToMain
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeveloperSettingsScreen(navController: NavController) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -70,6 +82,14 @@ fun DeveloperSettingsScreen(navController: NavController) {
             PreferenceGroup(title = stringResource(R.string.settings_developer_title)) {
                 item {
                     PreferenceEntry(
+                        title = { Text("Share diagnostics") },
+                        description = "App, device and recent log details. Check it for private data before sharing.",
+                        icon = { Icon(painterResource(R.drawable.bug_report), null) },
+                        onClick = { scope.launch { shareDiagnostics(context) } },
+                    )
+                }
+                item {
+                    PreferenceEntry(
                         title = { Text(stringResource(R.string.settings_developer_options_title)) },
                         description = stringResource(R.string.settings_developer_options_subtitle),
                         icon = { Icon(painterResource(R.drawable.bug_report), null) },
@@ -87,4 +107,37 @@ fun DeveloperSettingsScreen(navController: NavController) {
             }
         }
     }
+}
+
+private suspend fun shareDiagnostics(context: Context) {
+    val report =
+        withContext(Dispatchers.IO) {
+            val log =
+                runCatching {
+                    ProcessBuilder("logcat", "-d", "-t", "600", "--pid=${Process.myPid()}")
+                        .redirectErrorStream(true)
+                        .start()
+                        .inputStream
+                        .bufferedReader()
+                        .use { it.readText() }
+                }.getOrElse { "Could not read the log: ${it.message}" }
+            val safeLog =
+                log
+                    .replace(Regex("(https?://[^\\s?]+)\\?\\S+"), "$1?[removed]")
+                    .replace(Regex("(?i)(authorization|cookie|token|sapisid|api[_-]?key)(\\s*[:=]\\s*).+"), "$1$2[removed]")
+            buildString {
+                appendLine("App: ${BuildConfig.APPLICATION_ID} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                appendLine("Build: ${BuildConfig.BUILD_TYPE}, ${BuildConfig.ARCHITECTURE}")
+                appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+                appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+                appendLine()
+                append(safeLog.takeLast(80_000))
+            }
+        }
+    val intent =
+        Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, "ArchiveTune diagnostics")
+            .putExtra(Intent.EXTRA_TEXT, report)
+    context.startActivity(Intent.createChooser(intent, "Share diagnostics"))
 }

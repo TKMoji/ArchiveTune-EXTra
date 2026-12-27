@@ -3544,15 +3544,28 @@ class MusicService :
                     return
                 }
 
-                val primaryPosition = player.currentPosition.coerceAtLeast(0L)
-                val secondaryPosition = incomingPlayer.currentPosition.coerceAtLeast(0L)
-                if (needsCorrectiveCrossfadeSeek(
-                        primaryPositionMs = primaryPosition,
-                        secondaryPositionMs = secondaryPosition,
-                        maximumDriftMs = CROSSFADE_HANDOFF_MAX_DRIFT_MS,
-                    )
-                ) {
-                    player.seekTo(targetIndex, secondaryPosition)
+                // Each seek takes time to buffer while the incoming player keeps running, so
+                // seek ahead by the measured lag. Otherwise the last moment is heard twice.
+                var seekLeadMs = 0L
+                for (attempt in 0 until 4) {
+                    val primaryPosition = player.currentPosition.coerceAtLeast(0L)
+                    val secondaryPosition = incomingPlayer.currentPosition.coerceAtLeast(0L)
+                    if (!needsCorrectiveCrossfadeSeek(
+                            primaryPositionMs = primaryPosition,
+                            secondaryPositionMs = secondaryPosition,
+                            maximumDriftMs = CROSSFADE_HANDOFF_MAX_DRIFT_MS,
+                        )
+                    ) {
+                        break
+                    }
+                    seekLeadMs = (seekLeadMs + secondaryPosition - primaryPosition).coerceIn(0L, 3_000L)
+                    player.seekTo(targetIndex, secondaryPosition + seekLeadMs)
+                    if (!awaitPrimaryCrossfadeHandoffReady(incomingPlayer)) {
+                        abortCrossfadeAndResumePrimary("primary_resync_not_ready")
+                        handoffCompleted = true
+                        return
+                    }
+                    delay(60L)
                 }
 
                 if (!performCrossfadeHandoff(targetIndex, incomingPlayer)) {
@@ -3797,11 +3810,19 @@ class MusicService :
                 (player.duration != C.TIME_UNSET && player.currentPosition >= player.duration)
 
         crossfadeSuppressedMediaId = currentMediaId
+        // If the queue already moved to the new song, don't replay what was just heard.
+        val heardPositionMs =
+            secondaryCrossfadePlayer
+                ?.currentPosition
+                ?.takeIf { targetIndex != C.INDEX_UNSET && player.currentMediaItemIndex == targetIndex }
 
         Timber.tag(TAG).w("Falling back to primary playback after crossfade failure: reason=%s", reason)
         cancelCrossfade(resetVolume = true, resetPauseAtEnd = true)
 
         if (!shouldResumePlayback || player.currentMediaItem == null) return
+        if (heardPositionMs != null && heardPositionMs > player.currentPosition) {
+            player.seekTo(heardPositionMs)
+        }
 
         if (primaryAtEnd && targetIndex != C.INDEX_UNSET) {
             player.seekTo(targetIndex, 0L)

@@ -21,7 +21,7 @@ object GithubUpdateChecker {
         val notes: String,
     )
 
-    const val Repository = "S1LOnik/ArchiveTune-Extended"
+    const val Repository = "TKMoji/ArchiveTune-EXTra"
     const val ReleasesUrl = "https://github.com/$Repository/releases"
     internal const val LatestReleaseUrl = "https://api.github.com/repos/$Repository/releases/latest"
 

@@ -7,6 +7,10 @@
 
 package moe.rukamori.archivetune.ui.screens.library
 
+import moe.rukamori.archivetune.ui.menu.SongMenu
+import moe.rukamori.archivetune.LocalMenuState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -105,6 +109,7 @@ fun LibraryMixScreen(
     viewModel: LibraryMixViewModel = hiltViewModel(),
     spotifyLibraryViewModel: SpotifyLibraryViewModel = hiltViewModel(),
 ) {
+    val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val coroutineScope = rememberCoroutineScope()
@@ -294,9 +299,21 @@ fun LibraryMixScreen(
                                         modifier =
                                             Modifier
                                                 .width(110.dp)
-                                                .clickable {
+                                                .combinedClickable(
+                                                    onClick = {
                                                     playerConnection.playQueue(ListQueue(items = listOf(song.toMediaItem())))
-                                                },
+                                                    },
+                                                    onLongClick = {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        menuState.show {
+                                                            SongMenu(
+                                                                originalSong = song,
+                                                                navController = navController,
+                                                                onDismiss = menuState::dismiss,
+                                                            )
+                                                        }
+                                                    },
+                                                ),
                                     ) {
                                         Box(
                                             modifier =

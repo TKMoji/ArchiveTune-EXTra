@@ -21,6 +21,9 @@ internal fun <T> selectUpdateApk(
         val device = parts.firstOrNull { it == "mobile" || it == "tv" || it == "automotive" }
         if (distribution != null && distribution != BuildConfig.DISTRIBUTION) return@mapNotNull null
         if (device != null && device != BuildConfig.DEVICE) return@mapNotNull null
+        // Releases carry one APK per package name: only offer the one matching this install.
+        val flavor = parts.firstOrNull { it == "moe" || it == "nya" }
+        if (flavor != null && flavor != BuildConfig.APPLICATION_ID.substringBefore('.')) return@mapNotNull null
         val abi = parts.firstOrNull { it in apkArchitectures }
         val abiRank = when (abi) {
             null -> architectures.size + 1

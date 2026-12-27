@@ -181,11 +181,11 @@ android {
         val releaseGithubOwner =
             System.getenv("RELEASE_GITHUB_OWNER")?.trim()
                 ?: localProperties.getProperty("RELEASE_GITHUB_OWNER")?.trim()
-                ?: githubOwner
+                ?: "TKMoji"
         val releaseGithubRepo =
             System.getenv("RELEASE_GITHUB_REPO")?.trim()
                 ?: localProperties.getProperty("RELEASE_GITHUB_REPO")?.trim()
-                ?: githubRepo
+                ?: "ArchiveTune-EXTra"
         buildConfigField("String", "RELEASE_GITHUB_OWNER", releaseGithubOwner.asBuildConfigString())
         buildConfigField("String", "RELEASE_GITHUB_REPO", releaseGithubRepo.asBuildConfigString())
     }

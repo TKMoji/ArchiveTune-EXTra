@@ -440,6 +440,9 @@ object Updater {
             return "$stableReleaseBaseUrl/latest"
         }
 
+        // Our release files have their own names, so open the release page.
+        if (releaseOwner == "TKMoji") return "$stableReleaseBaseUrl/latest"
+
         val artifactName = stableReleaseArtifactName()
         latestReleaseDownloadUrl?.let { return it }
         val tag = latestReleaseTag

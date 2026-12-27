@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.screens.downloads
 
+import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
@@ -359,7 +360,7 @@ private fun DownloadLibraryScreenContent(
                                 .padding(top = 8.dp, bottom = 4.dp),
                     ) {}
                 } else {
-                    Column {
+                    Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
                         MediumFlexibleTopAppBar(
                             title = {
                                 Text(

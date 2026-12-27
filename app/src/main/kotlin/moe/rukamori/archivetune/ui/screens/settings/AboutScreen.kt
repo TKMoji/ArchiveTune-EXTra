@@ -9,6 +9,12 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Tab
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -715,12 +721,74 @@ private fun AboutSuccessContent(
     contentPadding: PaddingValues,
     listState: LazyListState,
 ) {
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     LazyColumn(
         state = listState,
         modifier = modifier,
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(AboutSpacing.sm),
     ) {
+        item(key = "fork_tabs") {
+            AboutContentContainer {
+                PrimaryTabRow(selectedTabIndex = selectedTab, containerColor = Color.Transparent) {
+                    listOf("Original", "S1LOnik", "TKMoji").forEachIndexed { index, label ->
+                        Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(label) })
+                    }
+                }
+            }
+        }
+
+        if (selectedTab == 1) {
+            item(key = "silonik_repo") {
+                AboutContentContainer {
+                    AboutActionListItem(
+                        title = "ArchiveTune Extended (GitHub)",
+                        iconResId = R.drawable.github,
+                        index = 0,
+                        itemCount = 1,
+                        onClick = { onOpenUri("https://github.com/S1LOnik/ArchiveTune-Extended") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            item(key = "silonik_team") {
+                AboutContentContainer {
+                    TeamMemberSection(
+                        title = "S1LOnik’s fork",
+                        members = model.silonikTeam,
+                        onOpenUri = onOpenUri,
+                        prominentFirstItem = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+
+        if (selectedTab == 2) {
+            item(key = "moji_repo") {
+                AboutContentContainer {
+                    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                        Text("ArchiveTune-EXTra (Extended Extra Edition) by TKMoji")
+                        AboutActionListItem(
+                            title = "Repository (GitHub)",
+                            iconResId = R.drawable.github,
+                            index = 0,
+                            itemCount = 2,
+                            onClick = { onOpenUri("https://github.com/TKMoji/ArchiveTune-EXTra") },
+                        )
+                        AboutActionListItem(
+                            title = "Releases",
+                            iconResId = R.drawable.github,
+                            index = 1,
+                            itemCount = 2,
+                            onClick = { onOpenUri("https://github.com/TKMoji/ArchiveTune-EXTra/releases") },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (selectedTab == 0) {
         item(key = "identity", contentType = "about_identity") {
             AboutContentContainer {
                 AboutIdentityCard(
@@ -974,6 +1042,7 @@ private fun LinkChipRow(
                     )
                 },
             )
+        }
         }
     }
 }

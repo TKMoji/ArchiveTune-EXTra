@@ -58,6 +58,7 @@ data class AboutUiModel(
     val primaryLinks: AboutLinkCollection,
     val leadDeveloper: TeamMember,
     val coreTeam: TeamMemberCollection,
+    val silonikTeam: TeamMemberCollection,
     val otherContributors: TeamMemberCollection,
     val collaborators: TeamMemberCollection,
     val respecters: TeamMemberCollection,
@@ -556,7 +557,7 @@ class AboutViewModel
                         ),
                 )
 
-            val coreTeam = TeamMemberCollection.of(leadDeveloper, s1lonik, zionHuang)
+            val coreTeam = TeamMemberCollection.of(leadDeveloper, zionHuang)
 
             val otherContributors =
                 TeamMemberCollection.of(
@@ -657,6 +658,7 @@ class AboutViewModel
                 primaryLinks = primaryLinks,
                 leadDeveloper = leadDeveloper,
                 coreTeam = coreTeam,
+                silonikTeam = TeamMemberCollection.of(s1lonik),
                 otherContributors = otherContributors,
                 collaborators = otherContributors,
                 respecters = TeamMemberCollection.of(zionHuang),
