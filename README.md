@@ -2,7 +2,7 @@
 
 A personal fork of [ArchiveTune Extended](https://github.com/S1LOnik/ArchiveTune-Extended), made to suit my own preferences and add a few features I wanted.
 
-**Version 16.0**, currently based on ArchiveTune Extended 16.7.9.
+**Version 16.0.1**, currently based on ArchiveTune Extended 16.7.9.
 
 ## 🤖 AI disclaimer
 
@@ -19,7 +19,8 @@ There is currently no difference in features between the two versions, only the 
 
 - **Download queue:** shows downloading, waiting and failed items, with cancel buttons. Open it by tapping the download notification, from the Downloads screen icon, or from Downloads settings.
 - **Disable device connections:** an option to turn off Google Cast, Android Auto, Automotive and ArchiveTune Connect. Music Together isn’t affected, and Bluetooth keeps working.
-- **Local files categories:** browse by folder, album or artist.
+- **Local files categories:** browse by folder, album or artist, with cover grids for albums and folders.
+- **Multi-select downloads:** pick several albums or songs on artist pages.
 - **My Top playlist:** choose whether to include local files.
 - **Automatic DNS switching:** tries another DNS server when one fails.
 - **Diagnostics:** share app, device and log details from Developer settings.
@@ -29,7 +30,7 @@ For the full list of inherited features, see [ArchiveTune Extended](https://gith
 
 ## 🛠️ Minor changes and fixes
 
-- Swipe-to-add-song moved from Appearance to Behavior.
+- Swipe-to-add-song moved from Appearance to the player and audio settings.
 - Long-press a Recently Played song in Library to open its menu.
 - A “Restart app” prompt for the device connection, song cache and image cache settings.
 - Reorganized About page, and update checks that point to this repository.

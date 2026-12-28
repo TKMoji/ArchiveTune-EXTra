@@ -9,7 +9,6 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
-import moe.rukamori.archivetune.constants.SwipeToSongKey
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -87,9 +86,6 @@ fun PrivacySettings(
             key = EnableHapticFeedbackKey,
             defaultValue = true,
         )
-
-    val (swipeToSong, onSwipeToSongChange) =
-        rememberPreference(key = SwipeToSongKey, defaultValue = false)
 
     var showClearListenHistoryDialog by remember {
         mutableStateOf(false)
@@ -239,15 +235,6 @@ fun PrivacySettings(
             }
 
             PreferenceGroup(title = stringResource(R.string.misc)) {
-                item {
-                    SwitchPreference(
-                        title = { Text(stringResource(R.string.swipe_song_to_add)) },
-                        icon = { Icon(painterResource(R.drawable.swipe), null) },
-                        checked = swipeToSong,
-                        onCheckedChange = onSwipeToSongChange,
-                    )
-                }
-
                 item {
                     SwitchPreference(
                         title = { Text(stringResource(R.string.haptics)) },

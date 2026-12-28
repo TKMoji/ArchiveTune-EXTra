@@ -7,6 +7,16 @@
 
 package moe.rukamori.archivetune.ui.screens.library
 
+import moe.rukamori.archivetune.ui.menu.SelectionSongMenu
+import moe.rukamori.archivetune.ui.component.LibraryAlbumGridItem
+import moe.rukamori.archivetune.LocalDatabase
+import coil3.compose.AsyncImage
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.background
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.produceState
@@ -144,6 +154,8 @@ fun LocalSongScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val menuState = LocalMenuState.current
+    val database = LocalDatabase.current
+    val scope = rememberCoroutineScope()
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
@@ -498,8 +510,9 @@ fun LocalSongScreen(
                 )
             }
 
-            item(key = "categories", contentType = CONTENT_TYPE_HEADER) {
+            stickyHeader(key = "categories", contentType = CONTENT_TYPE_HEADER) {
                 LazyRow(
+                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
                     contentPadding = PaddingValues(horizontal = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -516,7 +529,7 @@ fun LocalSongScreen(
                 }
             }
 
-            if (groups.isNotEmpty()) {
+            if (category == "Artists" && groups.isNotEmpty()) {
                 item(key = "groups", contentType = CONTENT_TYPE_HEADER) {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 20.dp),
@@ -526,9 +539,85 @@ fun LocalSongScreen(
                             FilterChip(
                                 selected = activeGroup == group,
                                 onClick = { selectedGroup = if (activeGroup == group) null else group },
-                                label = { Text(if (category == "Folders") group.substringAfterLast('/') else group) },
+                                label = { Text(group) },
                             )
                         }
+                    }
+                }
+            }
+
+            if (category == "Albums") {
+                val albumIds = visibleSongs.mapNotNull { it.song.albumId }.distinct()
+                items(albumIds.chunked(3), key = { "albums_" + it.first() }) { row ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                        row.forEach { albumId ->
+                            Box(Modifier.weight(1f)) {
+                                val album by remember(albumId) { database.album(albumId) }.collectAsState(initial = null)
+                                album?.let {
+                                    LibraryAlbumGridItem(
+                                        navController = navController,
+                                        menuState = menuState,
+                                        coroutineScope = scope,
+                                        album = it,
+                                        isActive = it.id == mediaMetadata?.album?.id,
+                                        isPlaying = isPlaying,
+                                    )
+                                }
+                            }
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+
+            if (category == "Folders" && activeGroup == null) {
+                items(groups.chunked(3), key = { "folders_" + it.first() }) { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        row.forEach { folder ->
+                            val folderSongs = visibleSongs.filter { folder in groupsBySongId[it.id].orEmpty() }
+                            Column(
+                                modifier =
+                                    Modifier.weight(1f).combinedClickable(
+                                        onClick = { selectedGroup = folder },
+                                        onLongClick = {
+                                            menuState.show {
+                                                SelectionSongMenu(
+                                                    songSelection = folderSongs,
+                                                    onDismiss = menuState::dismiss,
+                                                    clearAction = {},
+                                                )
+                                            }
+                                        },
+                                    ),
+                            ) {
+                                AsyncImage(
+                                    model = folderSongs.firstOrNull()?.song?.thumbnailUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                )
+                                Text(
+                                    text = folder.substringAfterLast('/'),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    maxLines = 2,
+                                )
+                            }
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            } else if (category == "Folders") {
+                item(key = "folder_back") {
+                    TextButton(onClick = { selectedGroup = null }) {
+                        Text("← " + activeGroup.orEmpty().substringAfterLast('/'))
                     }
                 }
             }
@@ -549,7 +638,7 @@ fun LocalSongScreen(
                 }
 
                 itemsIndexed(
-                    items = visibleSongs,
+                    items = if (category == "Albums" || (category == "Folders" && activeGroup == null)) emptyList() else visibleSongs,
                     key = { _, item -> item.id },
                     contentType = { _, _ -> CONTENT_TYPE_SONG },
                 ) { index, song ->

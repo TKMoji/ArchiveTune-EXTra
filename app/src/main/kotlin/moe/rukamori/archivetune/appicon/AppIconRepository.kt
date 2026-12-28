@@ -111,7 +111,18 @@ class AppIconRepository
                 .use { reader -> json.decodeFromString<List<GeneratedAppIcon>>(reader.readText()) }
 
         private fun launcherAliases(generatedIcons: List<GeneratedAppIcon>): List<LauncherAlias> =
-            buildList(generatedIcons.size + 1) {
+            buildList(generatedIcons.size + 2) {
+                add(
+                    LauncherAlias(
+                        id = OriginalIconId,
+                        componentName =
+                            ComponentName(
+                                context.packageName,
+                                "${context.packageName}.launcher.OriginalIconAlias",
+                            ),
+                        isDefault = false,
+                    ),
+                )
                 add(
                     LauncherAlias(
                         id = DefaultIconId,
@@ -137,13 +148,23 @@ class AppIconRepository
                 add(
                     AppIcon(
                         id = DefaultIconId,
-                        name = null,
+                        name = if (BuildConfig.APPLICATION_ID.startsWith("nya.")) "EXTra Nya" else "EXTra Moe",
                         author = null,
                         githubAuthorUrl = null,
                         previewDrawableResId =
                                 if (BuildConfig.APPLICATION_ID.startsWith("nya.")) R.drawable.extra_water_preview
                                 else R.drawable.extra_fire_preview,
                         isDefault = true,
+                    ),
+                )
+                add(
+                    AppIcon(
+                        id = OriginalIconId,
+                        name = "Original ArchiveTune",
+                        author = null,
+                        githubAuthorUrl = null,
+                        previewDrawableResId = R.drawable.app_icon_small,
+                        isDefault = false,
                     ),
                 )
                 generatedIcons.mapTo(this) { generated -> communityAppIcon(generated) }
@@ -259,5 +280,6 @@ class AppIconRepository
         private companion object {
             const val CatalogAssetPath = "icon_pack/catalog.json"
             const val DefaultIconId = "default"
+            const val OriginalIconId = "original"
         }
     }

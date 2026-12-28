@@ -7,6 +7,15 @@
 
 package moe.rukamori.archivetune.ui.screens.artist
 
+import moe.rukamori.archivetune.ui.component.downloadLibraryAlbums
+import moe.rukamori.archivetune.ui.component.SelectionActionsMenu
+import moe.rukamori.archivetune.LocalDownloadUtil
+import moe.rukamori.archivetune.LocalDatabase
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
@@ -78,6 +87,9 @@ fun ArtistAlbumsScreen(
     val coroutineScope = rememberCoroutineScope()
     val lazyGridState = rememberLazyGridState()
 
+    val context = LocalContext.current
+    val database = LocalDatabase.current
+    val downloadUtil = LocalDownloadUtil.current
     var inSelectMode by rememberSaveable { mutableStateOf(false) }
     val selection =
         rememberSaveable(
@@ -129,6 +141,7 @@ fun ArtistAlbumsScreen(
                 key = { it.id },
                 contentType = { CONTENT_TYPE_ALBUM },
             ) { album ->
+                Box(Modifier.animateItem()) {
                 LibraryAlbumGridItem(
                     navController = navController,
                     menuState = menuState,
@@ -136,8 +149,19 @@ fun ArtistAlbumsScreen(
                     album = album,
                     isActive = album.id == mediaMetadata?.album?.id,
                     isPlaying = isPlaying,
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.alpha(if (inSelectMode && album.id !in selection) 0.45f else 1f),
                 )
+                    if (inSelectMode) {
+                        // Covers the tile so a tap selects instead of opening it.
+                        Box(
+                            Modifier.matchParentSize().clickable {
+                                if (!selection.remove(album.id)) selection.add(album.id)
+                            },
+                        ) {
+                            Checkbox(checked = album.id in selection, onCheckedChange = null)
+                        }
+                    }
+                }
             }
         }
 
@@ -153,6 +177,25 @@ fun ArtistAlbumsScreen(
                         contentDescription = null,
                     )
                 }
+            },
+            actions = {
+                SelectionActionsMenu(
+                    selecting = inSelectMode,
+                    selectedCount = selection.size,
+                    onStart = { inSelectMode = true },
+                    onSelectAll = {
+                        selection.clear()
+                        selection.addAll(albums.map { it.id }.distinct())
+                    },
+                    onDownload = {
+                        val chosen = selection.toList()
+                        onExitSelectionMode()
+                        coroutineScope.launch {
+                            downloadLibraryAlbums(context, database, downloadUtil, chosen)
+                        }
+                    },
+                    onCancel = onExitSelectionMode,
+                )
             },
             scrollBehavior = scrollBehavior,
         )

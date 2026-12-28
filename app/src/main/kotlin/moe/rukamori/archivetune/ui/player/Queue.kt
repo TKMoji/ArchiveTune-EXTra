@@ -748,9 +748,11 @@ fun Queue(
             }
         }
 
-        val currentQueueListIndex =
+        val currentQueueListIndex by
             remember(mutableQueueWindows, currentPlayingUid) {
-                if (currentPlayingUid == null) -1 else mutableQueueWindows.indexOfFirst { it.uid == currentPlayingUid }
+                derivedStateOf {
+                    if (currentPlayingUid == null) -1 else mutableQueueWindows.indexOfFirst { it.uid == currentPlayingUid }
+                }
             }
         val isCurrentOffscreen by remember(currentQueueListIndex, mutableQueueWindows.size) {
             derivedStateOf {

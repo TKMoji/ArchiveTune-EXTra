@@ -7,6 +7,20 @@
 
 package moe.rukamori.archivetune.ui.screens.artist
 
+import moe.rukamori.archivetune.ui.component.downloadSelected
+import moe.rukamori.archivetune.ui.component.SelectionActionsMenu
+import moe.rukamori.archivetune.LocalDownloadUtil
+import moe.rukamori.archivetune.LocalDatabase
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.alpha
+import androidx.compose.material3.Checkbox
+import androidx.activity.compose.BackHandler
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -111,6 +125,18 @@ fun ArtistItemsScreen(
         }
     }
 
+    var selecting by remember { mutableStateOf(false) }
+    val selected = remember { mutableStateListOf<String>() }
+    val selectionContext = LocalContext.current
+    val selectionDatabase = LocalDatabase.current
+    val selectionDownloads = LocalDownloadUtil.current
+    val toggle = { id: String -> if (!selected.remove(id)) selected.add(id) else Unit }
+    val stopSelecting = {
+        selecting = false
+        selected.clear()
+    }
+    BackHandler(enabled = selecting, onBack = stopSelecting)
+
     if (itemsPage == null) {
         ShimmerHost(
             modifier = Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current),
@@ -139,7 +165,9 @@ fun ArtistItemsScreen(
                         },
                     isPlaying = isPlaying,
                     trailingContent = {
-                        IconButton(
+                        if (selecting) {
+                            Checkbox(checked = item.id in selected, onCheckedChange = { toggle(item.id) })
+                        } else IconButton(
                             onClick = {
                                 menuState.show {
                                     when (item) {
@@ -189,7 +217,9 @@ fun ArtistItemsScreen(
                     modifier =
                         Modifier
                             .clickable {
-                                when (item) {
+                                if (selecting) {
+                                    toggle(item.id)
+                                } else when (item) {
                                     is SongItem -> {
                                         if (item.id == mediaMetadata?.id) {
                                             playerConnection.player.togglePlayPause()
@@ -261,9 +291,12 @@ fun ArtistItemsScreen(
                     coroutineScope = coroutineScope,
                     modifier =
                         Modifier
+                            .alpha(if (selecting && item.id !in selected) 0.45f else 1f)
                             .combinedClickable(
                                 onClick = {
-                                    when (item) {
+                                    if (selecting) {
+                                        toggle(item.id)
+                                    } else when (item) {
                                         is SongItem -> {
                                             playerConnection.playQueue(
                                                 YouTubeQueue(
@@ -355,6 +388,26 @@ fun ArtistItemsScreen(
             }
         },
         actions = {
+            val loaded = itemsPage?.items.orEmpty().filter { it !is ArtistItem }.distinctBy { it.id }
+            SelectionActionsMenu(
+                selecting = selecting,
+                selectedCount = selected.size,
+                onStart = { selecting = true },
+                onSelectAll = {
+                    selected.clear()
+                    selected.addAll(loaded.map { it.id })
+                },
+                onDownload = {
+                    val chosen = loaded.filter { it.id in selected }
+                    stopSelecting()
+                    coroutineScope.launch {
+                        val failed = downloadSelected(selectionContext, selectionDatabase, selectionDownloads, chosen)
+                        val message = if (failed == 0) "Added to downloads" else "$failed item(s) could not be loaded"
+                        Toast.makeText(selectionContext, message, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onCancel = stopSelecting,
+            )
             val songs = itemsPage?.items.orEmpty().filterIsInstance<SongItem>()
             if (songs.isNotEmpty()) {
                 IconButton(

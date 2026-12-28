@@ -194,7 +194,7 @@ class IconViewModel
                     AppIconUiModel(
                         id = icon.id,
                         name = icon.name,
-                        nameResId = if (icon.isDefault) R.string.app_icon_default else null,
+                        nameResId = null,
                         author = icon.author,
                         githubAuthorUrl = icon.githubAuthorUrl,
                         previewDrawableResId = icon.previewDrawableResId,

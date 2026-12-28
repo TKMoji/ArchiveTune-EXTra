@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.constants.SwipeToSongKey
 import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
 import android.content.ComponentName
 import android.content.Context
@@ -619,6 +620,16 @@ fun PlayerSettings(
                 .padding(bottom = SettingsDimensions.ScreenBottomPadding),
         ) {
             PreferenceGroup(title = stringResource(R.string.settings_player_basic_title)) {
+                item {
+                    val (swipeToSong, onSwipeToSongChange) = rememberPreference(SwipeToSongKey, false)
+                    SwitchPreference(
+                        title = { Text(stringResource(R.string.swipe_song_to_add)) },
+                        icon = { Icon(painterResource(R.drawable.swipe), null) },
+                        checked = swipeToSong,
+                        onCheckedChange = onSwipeToSongChange,
+                    )
+                }
+
                 if (moe.rukamori.archivetune.BuildConfig.FLAVOR.contains("gms", ignoreCase = true)) {
                     item {
                         androidx.compose.foundation.layout.Box(

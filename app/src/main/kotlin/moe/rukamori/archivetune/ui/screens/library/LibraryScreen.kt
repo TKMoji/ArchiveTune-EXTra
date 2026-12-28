@@ -180,7 +180,11 @@ fun LibraryScreen(
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .clipToBounds()
                     .layout { measurable, constraints ->
-                        val offset = scrollBehavior.state.heightOffset.roundToInt().coerceAtMost(0)
+                        // Stop once the app bar is hidden, so the filter chips stay in reach.
+                        val offset =
+                            scrollBehavior.state.heightOffset
+                                .roundToInt()
+                                .coerceIn(-AppBarHeight.roundToPx(), 0)
                         val placeable = measurable.measure(
                             constraints.copy(
                                 minHeight = (constraints.minHeight - offset).coerceAtLeast(0),
