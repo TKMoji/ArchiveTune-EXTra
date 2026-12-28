@@ -868,12 +868,24 @@ fun ArtistScreen(
                                 key = "youtube_section_header_${section.title}_${section.items.firstOrNull()?.id.orEmpty()}_${section.moreEndpoint?.browseId.orEmpty()}",
                                 contentType = CONTENT_TYPE_HEADER,
                             ) {
+                                // A channel that is not a Music artist lists its uploads playlist.
+                                val uploadsId =
+                                    section.moreEndpoint
+                                        ?.browseId
+                                        ?.takeIf { it.startsWith("VLUU") }
+                                        ?.removePrefix("VL")
                                 NavigationTitle(
-                                    title = section.title,
+                                    title = if (uploadsId != null) stringResource(R.string.filter_videos) else section.title,
                                     onClick =
                                         section.moreEndpoint?.let {
                                             {
-                                                navController.navigate(buildArtistItemsRoute(viewModel.artistId, it))
+                                                navController.navigate(
+                                                    if (uploadsId != null) {
+                                                        "online_playlist/$uploadsId"
+                                                    } else {
+                                                        buildArtistItemsRoute(viewModel.artistId, it)
+                                                    },
+                                                )
                                             }
                                         },
                                 )

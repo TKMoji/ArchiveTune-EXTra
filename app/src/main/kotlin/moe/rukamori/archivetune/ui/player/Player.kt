@@ -9,12 +9,12 @@
 
 package moe.rukamori.archivetune.ui.player
 
+import moe.rukamori.archivetune.ui.components.rememberShowConnectButton
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import moe.rukamori.archivetune.utils.YTPlayerUtils
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
-import moe.rukamori.archivetune.constants.ShowConnectInPlayerKey
 import moe.rukamori.archivetune.ui.components.ConnectDeviceSheet
 import moe.rukamori.archivetune.ui.components.LocalConnectMirrorState
 import moe.rukamori.archivetune.ui.components.LocalOpenConnectSheet
@@ -549,7 +549,7 @@ fun BottomSheetPlayer(
     val localCanSkipPrevious by playerConnection.canSkipPrevious.collectAsStateWithLifecycle()
     val localCanSkipNext by playerConnection.canSkipNext.collectAsStateWithLifecycle()
 
-    val (showConnectInPlayer) = rememberPreference(ShowConnectInPlayerKey, defaultValue = true)
+    val showConnectInPlayer = rememberShowConnectButton()
     val mirrorState =
         rememberConnectMirrorState(
             connectManager = playerConnection.connectManager,

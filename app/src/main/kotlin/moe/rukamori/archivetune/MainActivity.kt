@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune
 
+import moe.rukamori.archivetune.innertube.utils.ChannelLink
 import moe.rukamori.archivetune.ui.component.RestoreReportDialog
 import moe.rukamori.archivetune.backup.RestoreReportStore
 import moe.rukamori.archivetune.backup.RestoreReport
@@ -1032,7 +1033,7 @@ class MainActivity : ComponentActivity() {
                     if (darkTheme == DarkMode.AUTO) isSystemInDarkTheme else darkTheme == DarkMode.ON
                 }
             val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = false)
-            val showConnectInPlayer by rememberPreference(moe.rukamori.archivetune.constants.ShowConnectInPlayerKey, defaultValue = true)
+            val showConnectInPlayer = moe.rukamori.archivetune.ui.components.rememberShowConnectButton()
             val pureBlack = pureBlackEnabled && useDarkTheme
 
             val (customThemeColor, customThemeSeedPalette) =
@@ -3504,17 +3505,24 @@ class MainActivity : ComponentActivity() {
 
             "browse" -> {
                 uri.lastPathSegment?.let { browseId ->
-                    navController.navigate("album/$browseId")
-                }
-            }
-
-            "channel", "c" -> {
-                uri.lastPathSegment?.let { artistId ->
-                    navController.navigate("artist/$artistId")
+                    val page = if (browseId.startsWith("UC")) "artist" else "album"
+                    navController.navigate("$page/$browseId")
                 }
             }
 
             else -> {
+                ChannelLink.parse(uri.toString())?.let { link ->
+                    coroutineScope.launch {
+                        withContext(Dispatchers.IO) { YouTube.resolveChannelId(link) }
+                            .onSuccess { channelId -> navController.navigate("artist/$channelId") }
+                            .onFailure {
+                                reportException(it)
+                                Toast.makeText(this@MainActivity, R.string.channel_link_failed, Toast.LENGTH_LONG).show()
+                            }
+                    }
+                    return
+                }
+
                 val videoId =
                     when {
                         path == "watch" -> uri.getQueryParameter("v")

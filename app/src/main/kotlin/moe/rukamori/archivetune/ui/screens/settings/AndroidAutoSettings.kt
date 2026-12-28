@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.constants.ShowConnectInPlayerKey
 import moe.rukamori.archivetune.utils.dataStore
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.launch
@@ -200,6 +201,8 @@ private fun AndroidAutoSettingsBody(
                     onCheckedChange = { enabled ->
                         RestartNotice.onChanged(R.string.restart_name_external_devices, blockExternal, enabled)
                         onBlockExternalChange(enabled)
+                        // The Connect button stays off after unblocking until it is switched on again.
+                        scope.launch { context.dataStore.edit { it[ShowConnectInPlayerKey] = false } }
                         if (enabled) {
                             CastPlaybackRepositoryLocator.get(context).disconnect()
                             scope.launch {

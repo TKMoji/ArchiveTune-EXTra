@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.player
 
+import moe.rukamori.archivetune.ui.components.rememberShowConnectButton
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.clickable
@@ -98,7 +99,6 @@ import kotlinx.coroutines.launch
 import moe.rukamori.archivetune.R
 import moe.rukamori.archivetune.constants.EnableHapticFeedbackKey
 import moe.rukamori.archivetune.constants.MINI_PLAYER_BAR_HEIGHT_DP
-import moe.rukamori.archivetune.constants.ShowConnectInPlayerKey
 import moe.rukamori.archivetune.ui.components.ConnectMirrorState
 import moe.rukamori.archivetune.ui.components.rememberConnectMirrorState
 import moe.rukamori.archivetune.utils.rememberPreference
@@ -819,7 +819,7 @@ fun NewMiniPlayerContent(
     onArtworkSlotPositioned: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
 ) {
     val playerStyle by rememberEnumPreference(PlayerDesignStyleKey, PlayerDesignStyle.APPLE_MUSIC)
-    val showConnectInPlayer by rememberPreference(ShowConnectInPlayerKey, true)
+    val showConnectInPlayer = rememberShowConnectButton()
     val transportIcons = remember(playerStyle) { playerTransportIconSpecs(playerStyle) }
     val localIsPlaying by playerConnection.isPlaying.collectAsStateWithLifecycle()
     val mirrorState =

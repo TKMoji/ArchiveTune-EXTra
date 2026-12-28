@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.ui.screens.search
 
+import moe.rukamori.archivetune.innertube.pages.SearchSummaryPage
+import moe.rukamori.archivetune.innertube.pages.SearchRanking
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -204,6 +206,20 @@ fun OnlineSearchResult(
             appleMusicItems = page.items
         }
     }
+    val linkedArtistId = viewModel.linkedArtistId
+    LaunchedEffect(linkedArtistId) {
+        if (linkedArtistId == null) return@LaunchedEffect
+        // Replace the search page, so that going back does not land on the link again.
+        navController.navigate("artist/$linkedArtistId") {
+            navController.currentDestination?.route?.let { popUpTo(it) { inclusive = true } }
+        }
+    }
+    val context = LocalContext.current
+    LaunchedEffect(viewModel.isLinkUnresolved) {
+        if (viewModel.isLinkUnresolved) {
+            Toast.makeText(context, R.string.channel_link_failed, Toast.LENGTH_LONG).show()
+        }
+    }
     val spotifyTracks by viewModel.spotifyTracks.collectAsStateWithLifecycle()
     val spotifyAlbums by viewModel.spotifyAlbums.collectAsStateWithLifecycle()
     val spotifyPlaylists by viewModel.spotifyPlaylists.collectAsStateWithLifecycle()
@@ -220,7 +236,10 @@ fun OnlineSearchResult(
             }
         }
     }
-    val allModeSections =
+    val channelResults = viewModel.channels.orEmpty()
+    val channelsTitle = stringResource(R.string.filter_channels)
+    val artistsTitle = stringResource(R.string.filter_artists)
+    val youTubeSections =
         buildList<SearchSummary> {
             searchSummary
                 ?.summaries
@@ -247,6 +266,26 @@ fun OnlineSearchResult(
                         ?.let { items ->
                             add(SearchSummary(title = sectionTitle, items = viewModel.sortedItems(items, searchSort)))
                         }
+                }
+            }
+        }
+    val allModeSections =
+        remember(youTubeSections, channelResults, searchSort, channelsTitle, artistsTitle) {
+            val ranked =
+                if (searchSort == OnlineSearchSort.DEFAULT) {
+                    SearchRanking.rank(viewModel.query, SearchSummaryPage.TOP_RESULTS_TITLE, youTubeSections, channelResults)
+                } else {
+                    youTubeSections
+                }
+            if (channelResults.isEmpty()) {
+                ranked
+            } else {
+                val afterArtists = ranked.indexOfFirst { it.title.equals(artistsTitle, ignoreCase = true) }
+                ranked.toMutableList().apply {
+                    add(
+                        if (afterArtists >= 0) afterArtists + 1 else size,
+                        SearchSummary(title = channelsTitle, items = channelResults),
+                    )
                 }
             }
         }
@@ -411,6 +450,7 @@ fun OnlineSearchResult(
                             OnlineSearchFilter.YouTube(FILTER_VIDEO) to stringResource(R.string.filter_videos),
                             OnlineSearchFilter.YouTube(FILTER_ALBUM) to stringResource(R.string.filter_albums),
                             OnlineSearchFilter.YouTube(FILTER_ARTIST) to stringResource(R.string.filter_artists),
+                            OnlineSearchFilter.Channels to channelsTitle,
                             OnlineSearchFilter.YouTube(FILTER_PODCAST) to stringResource(R.string.podcast),
                             OnlineSearchFilter.YouTube(FILTER_COMMUNITY_PLAYLIST) to stringResource(R.string.filter_community_playlists),
                             OnlineSearchFilter.YouTube(FILTER_FEATURED_PLAYLIST) to stringResource(R.string.filter_featured_playlists),
@@ -433,6 +473,7 @@ fun OnlineSearchResult(
                             OnlineSearchFilter.YouTube(FILTER_VIDEO) to R.drawable.slow_motion_video,
                             OnlineSearchFilter.YouTube(FILTER_ALBUM) to R.drawable.album,
                             OnlineSearchFilter.YouTube(FILTER_ARTIST) to R.drawable.person,
+                            OnlineSearchFilter.Channels to R.drawable.subscribe,
                             OnlineSearchFilter.YouTube(FILTER_PODCAST) to R.drawable.mic,
                             OnlineSearchFilter.YouTube(FILTER_COMMUNITY_PLAYLIST) to R.drawable.queue_music,
                             OnlineSearchFilter.YouTube(FILTER_FEATURED_PLAYLIST) to R.drawable.playlist_play,
@@ -470,7 +511,48 @@ fun OnlineSearchResult(
                     .asPaddingValues(),
             modifier = Modifier.weight(1f),
         ) {
-            when (effectiveSearchFilter) {
+            when (if (viewModel.isResolvingLink) null else effectiveSearchFilter) {
+                null -> {
+                    item(key = "resolving_link", contentType = "loading") {
+                        ShimmerHost {
+                            repeat(8) {
+                                ListItemPlaceHolder()
+                            }
+                        }
+                    }
+                }
+
+                OnlineSearchFilter.Channels -> {
+                    val results = viewModel.channels
+                    when {
+                        results == null ->
+                            item(key = "loading_channels", contentType = "loading") {
+                                ShimmerHost {
+                                    repeat(8) {
+                                        ListItemPlaceHolder()
+                                    }
+                                }
+                            }
+
+                        results.isEmpty() ->
+                            item(key = "empty_channels", contentType = "empty") {
+                                EmptyPlaceholder(
+                                    icon = R.drawable.search,
+                                    text = stringResource(R.string.no_results_found),
+                                )
+                            }
+
+                        else ->
+                            items(
+                                items = results,
+                                key = { "channel_${it.id}" },
+                                contentType = { "search_result" },
+                            ) { item ->
+                                ytItemContent(item)
+                            }
+                    }
+                }
+
                 OnlineSearchFilter.Spotify -> {
                     val tracks = spotifyTracks.orEmpty()
                     val albums = spotifyAlbums.orEmpty()

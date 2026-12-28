@@ -69,8 +69,8 @@ android {
     applicationId = "moe.moji.archivetune"
         minSdk = 26
         targetSdk = 37
-        versionCode = 185
-        versionName = "16.0.3"
+        versionCode = 186
+        versionName = "16.0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

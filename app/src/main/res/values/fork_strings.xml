@@ -205,4 +205,7 @@
     <string name="restore_change_listed_advice">App icon, always-on display, navigation bar, home and recommendations, language packs and PO token no longer need a search. Nothing to change.</string>
     <string name="restore_change_automix">Smart DJ Automix tempo matching</string>
     <string name="restore_change_automix_advice">Songs are now tempo-matched only when their speeds are close, and blend without it otherwise. Nothing to change.</string>
+    <string name="filter_channels">Channels</string>
+    <string name="channel_link_failed">Couldn\'t open that channel link. Showing search results instead.</string>
+    <string name="restore_change_connect_button_advice">Now off and greyed out while device connections are disabled. Switch it on again after re-enabling them if you use ArchiveTune Connect.</string>
 </resources>

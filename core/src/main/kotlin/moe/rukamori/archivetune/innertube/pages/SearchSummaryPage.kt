@@ -63,6 +63,8 @@ data class SearchSummaryPage(
         }
 
     companion object {
+        const val TOP_RESULTS_TITLE = "Top results"
+
         fun itemsFromMusicCardShelfRenderer(renderer: MusicCardShelfRenderer): List<YTItem> {
             val artist =
                 renderer.onTap.browseEndpoint

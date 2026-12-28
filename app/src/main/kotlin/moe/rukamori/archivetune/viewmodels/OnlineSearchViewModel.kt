@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.viewmodels
 
+import moe.rukamori.archivetune.innertube.models.ArtistItem
+import moe.rukamori.archivetune.innertube.utils.ChannelLink
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -64,6 +66,7 @@ sealed interface OnlineSearchFilter {
     data object Spotify : OnlineSearchFilter
     data object SoundCloud : OnlineSearchFilter
     data object All : OnlineSearchFilter
+    data object Channels : OnlineSearchFilter
     data class YouTube(val filter: moe.rukamori.archivetune.innertube.YouTube.SearchFilter) : OnlineSearchFilter
 }
 
@@ -101,6 +104,20 @@ class OnlineSearchViewModel
 
         var isYouTubeBlocked by mutableStateOf(false)
 
+        /** Every matching YouTube channel, including ones Music does not list as artists. */
+        var channels by mutableStateOf<List<ArtistItem>?>(null)
+        private var isChannelsLoading = false
+
+        private val channelLink = ChannelLink.parse(query)
+
+        /** True while a pasted channel link is being turned into its artist page. */
+        var isResolvingLink by mutableStateOf(channelLink != null)
+            private set
+        var linkedArtistId by mutableStateOf<String?>(null)
+            private set
+        var isLinkUnresolved by mutableStateOf(false)
+            private set
+
         var summaryPage by mutableStateOf<SearchSummaryPage?>(null)
         val viewStateMap = mutableStateMapOf<String, ItemsPage?>()
 
@@ -119,6 +136,19 @@ class OnlineSearchViewModel
 
         init {
             viewModelScope.launch {
+                if (channelLink != null) {
+                    YouTube
+                        .resolveChannelId(channelLink)
+                        .onSuccess { channelId ->
+                            // Stays in the resolving state: the screen moves on to the channel.
+                            linkedArtistId = channelId
+                            return@launch
+                        }.onFailure {
+                            reportException(it)
+                            isLinkUnresolved = true
+                        }
+                    isResolvingLink = false
+                }
                 searchFilter.collect { selectedFilter ->
                     when (selectedFilter) {
                         OnlineSearchFilter.Spotify -> {
@@ -127,9 +157,15 @@ class OnlineSearchViewModel
                         OnlineSearchFilter.SoundCloud -> {
                             loadSoundCloudIfNeeded()
                         }
+                        OnlineSearchFilter.Channels -> {
+                            loadChannelsIfNeeded()
+                        }
                         OnlineSearchFilter.All -> {
                             viewModelScope.launch {
                                 loadSummaryIfNeeded()
+                            }
+                            viewModelScope.launch {
+                                loadChannelsIfNeeded()
                             }
                             allModeFilters.forEach { allModeFilter ->
                                 viewModelScope.launch {
@@ -142,6 +178,25 @@ class OnlineSearchViewModel
                         }
                     }
                 }
+            }
+        }
+
+        private suspend fun loadChannelsIfNeeded() {
+            if (channels != null || isChannelsLoading) return
+
+            isChannelsLoading = true
+            try {
+                YouTube
+                    .searchChannels(query)
+                    .onSuccess { results ->
+                        channels =
+                            filterAiContent(results, loadAiContentFilterPolicy()).filterIsInstance<ArtistItem>()
+                    }.onFailure {
+                        reportException(it)
+                        channels = emptyList()
+                    }
+            } finally {
+                isChannelsLoading = false
             }
         }
 
@@ -339,6 +394,7 @@ class OnlineSearchViewModel
                     }
                 }
                 OnlineSearchFilter.All -> return
+                OnlineSearchFilter.Channels -> return
                 is OnlineSearchFilter.YouTube -> {
                     val filterKey = currentFilter.filter.value
                     viewModelScope.launch {

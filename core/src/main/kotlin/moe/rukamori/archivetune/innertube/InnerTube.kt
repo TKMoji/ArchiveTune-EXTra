@@ -51,6 +51,7 @@ class InnerTube {
         const val PLAYBACK_TELEMETRY_VER = "2"
         const val PLAYBACK_TELEMETRY_ACCEPT_LANGUAGE = "en-US,en;q=0.9"
         const val PLAYBACK_TELEMETRY_CACHE_CONTROL = "no-cache"
+        const val CHANNEL_SEARCH_PARAMS = "EgIQAg%3D%3D"
     }
 
     var locale =
@@ -323,6 +324,49 @@ class InnerTube {
             parameter("ctoken", continuation)
         }
     }
+
+    /** Regular YouTube search limited to channels, which also finds channels that are not Music artists. */
+    suspend fun searchChannels(query: String) =
+        withRetry {
+            httpClient.post(YouTubeClient.WEB.requestApiUrl("search")) {
+                ytClient(client = YouTubeClient.WEB, setLogin = false, includeVisitorData = false)
+                setBody(
+                    SearchBody(
+                        context = YouTubeClient.WEB.toContext(locale, null, null),
+                        query = query,
+                        params = CHANNEL_SEARCH_PARAMS,
+                    ),
+                )
+            }
+        }
+
+    suspend fun channelDetails(channelId: String) =
+        withRetry {
+            httpClient.post(YouTubeClient.WEB.requestApiUrl("browse")) {
+                ytClient(client = YouTubeClient.WEB, setLogin = false, includeVisitorData = false)
+                setBody(
+                    BrowseBody(
+                        context = YouTubeClient.WEB.toContext(locale, null, null),
+                        browseId = channelId,
+                        params = null,
+                        continuation = null,
+                    ),
+                )
+            }
+        }
+
+    suspend fun resolveUrl(url: String) =
+        withRetry {
+            httpClient.post(YouTubeClient.WEB.requestApiUrl("navigation/resolve_url")) {
+                ytClient(client = YouTubeClient.WEB, setLogin = false, includeVisitorData = false)
+                setBody(
+                    ResolveUrlBody(
+                        context = YouTubeClient.WEB.toContext(locale, null, null),
+                        url = url,
+                    ),
+                )
+            }
+        }
 
     suspend fun player(
         client: YouTubeClient,

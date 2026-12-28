@@ -80,7 +80,10 @@ import moe.rukamori.archivetune.innertube.pages.ArtistItemsContinuationPage
 import moe.rukamori.archivetune.innertube.pages.ArtistItemsPage
 import moe.rukamori.archivetune.innertube.pages.ArtistItemsPageLayout
 import moe.rukamori.archivetune.innertube.pages.ArtistPage
+import moe.rukamori.archivetune.innertube.pages.ArtistSection
+import moe.rukamori.archivetune.innertube.pages.ArtistSectionLayout
 import moe.rukamori.archivetune.innertube.pages.BrowseResult
+import moe.rukamori.archivetune.innertube.pages.ChannelPages
 import moe.rukamori.archivetune.innertube.pages.ChartsPage
 import moe.rukamori.archivetune.innertube.pages.ExplorePage
 import moe.rukamori.archivetune.innertube.pages.HistoryPage
@@ -100,6 +103,7 @@ import moe.rukamori.archivetune.innertube.pages.SearchResult
 import moe.rukamori.archivetune.innertube.pages.SearchSuggestionPage
 import moe.rukamori.archivetune.innertube.pages.SearchSummary
 import moe.rukamori.archivetune.innertube.pages.SearchSummaryPage
+import moe.rukamori.archivetune.innertube.utils.ChannelLink
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -119,6 +123,7 @@ object YouTube {
     private const val BROWSE_ID_MOODS_AND_GENRES = "FEmusic_moods_and_genres"
     private const val LYRICS_BROWSE_ID_PREFIX = "MPLYt"
     private const val PLAYLIST_EDIT_STATUS_SUCCEEDED = "STATUS_SUCCEEDED"
+    private const val CHANNEL_UPLOADS_PREVIEW = 10
     private val playlistCoverResponseJson = Json { ignoreUnknownKeys = true }
 
     private val innerTube = InnerTube()
@@ -344,7 +349,7 @@ object YouTube {
                         topItems
                             .distinctBy { it.id }
                             .takeIf { it.isNotEmpty() }
-                            ?.let { add(SearchSummary(title = "Top results", items = it)) }
+                            ?.let { add(SearchSummary(title = SearchSummaryPage.TOP_RESULTS_TITLE, items = it)) }
                         addAll(summaries)
                     },
             )
@@ -606,7 +611,95 @@ object YouTube {
             songs.values.toList()
         }
 
-    suspend fun artist(browseId: String): Result<ArtistPage> =
+    suspend fun searchChannels(query: String): Result<List<ArtistItem>> =
+        runCatching {
+            ChannelPages
+                .searchResults(innerTube.searchChannels(query).body<JsonObject>())
+                .map { it.toArtistItem() }
+        }.onFailure { if (it is CancellationException) throw it }
+
+    /** Translates a channel handle or custom address into a channel id. */
+    suspend fun resolveChannelId(link: ChannelLink): Result<String> =
+        runCatching {
+            when (link) {
+                is ChannelLink.Id -> link.channelId
+                is ChannelLink.Address -> {
+                    val first = innerTube.resolveUrl(link.url).body<JsonObject>()
+                    ChannelPages.resolvedChannelId(first)
+                        ?: ChannelPages.redirectUrl(first)?.let { redirect ->
+                            ChannelPages.resolvedChannelId(innerTube.resolveUrl(redirect).body<JsonObject>())
+                        }
+                        ?: throw IllegalStateException("No channel found at ${link.url}")
+                }
+            }
+        }.onFailure { if (it is CancellationException) throw it }
+
+    /**
+     * The artist page of a channel. Channels that Music does not treat as artists have an empty
+     * page or none at all, so their uploads are listed instead.
+     */
+    suspend fun artist(browseId: String): Result<ArtistPage> {
+        val musicPage = musicArtistPage(browseId)
+        val page = musicPage.getOrNull()
+        val hasMusic =
+            page?.sections.orEmpty().any { section ->
+                section.items.any { it is SongItem || it is AlbumItem }
+            }
+        if (hasMusic || !browseId.startsWith("UC")) return musicPage
+        return channelUploadsPage(browseId, page)?.let { Result.success(it) } ?: musicPage
+    }
+
+    private suspend fun channelUploadsPage(
+        channelId: String,
+        musicPage: ArtistPage?,
+    ): ArtistPage? {
+        // Every channel has an uploads playlist with its own id under a different prefix.
+        val uploadsId = "UU" + channelId.removePrefix("UC")
+        val uploads = playlist(uploadsId).getOrNull()?.takeIf { it.songs.isNotEmpty() } ?: return null
+        val details =
+            if (musicPage == null) {
+                runCatching {
+                    ChannelPages.metadata(innerTube.channelDetails(channelId).body<JsonObject>(), channelId)
+                }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            } else {
+                null
+            }
+        val artist =
+            musicPage?.artist
+                ?: ArtistItem(
+                    id = channelId,
+                    title =
+                        details?.title
+                            ?: uploads.songs
+                                .first()
+                                .artists
+                                .firstOrNull()
+                                ?.name
+                            ?: return null,
+                    thumbnail = details?.thumbnail ?: uploads.playlist.thumbnail,
+                    channelId = channelId,
+                    shuffleEndpoint = null,
+                    radioEndpoint = null,
+                )
+        val videos =
+            ArtistSection(
+                title = "Videos",
+                items = uploads.songs.take(CHANNEL_UPLOADS_PREVIEW),
+                moreEndpoint = BrowseEndpoint(browseId = "VL$uploadsId"),
+                layout = ArtistSectionLayout.LIST,
+            )
+        return ArtistPage(
+            artist =
+                artist.copy(
+                    playEndpoint = artist.playEndpoint ?: WatchEndpoint(playlistId = uploadsId),
+                    shuffleEndpoint = artist.shuffleEndpoint ?: uploads.playlist.shuffleEndpoint,
+                ),
+            sections = listOf(videos) + musicPage?.sections.orEmpty(),
+            description = musicPage?.description,
+        )
+    }
+
+    private suspend fun musicArtistPage(browseId: String): Result<ArtistPage> =
         runCatching {
             val response = innerTube.browse(WEB_REMIX, browseId).body<BrowseResponse>()
             val immersiveHeader = response.header?.musicImmersiveHeaderRenderer

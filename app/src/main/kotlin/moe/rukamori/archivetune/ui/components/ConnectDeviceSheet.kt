@@ -7,6 +7,9 @@
 
 package moe.rukamori.archivetune.ui.components
 
+import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
+import moe.rukamori.archivetune.constants.ShowConnectInPlayerKey
+import moe.rukamori.archivetune.utils.rememberPreference
 import android.content.ClipboardManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -96,6 +99,14 @@ import moe.rukamori.archivetune.utils.makeTimeString
 internal val ConnectAccentGreen = Color(0xFF1DB954)
 
 /** Provides a sheet launcher callable from nested player/miniplayer/queue composables. */
+/** The Connect button is off while Cast and other external devices are disabled. */
+@Composable
+fun rememberShowConnectButton(): Boolean {
+    val showConnect by rememberPreference(ShowConnectInPlayerKey, true)
+    val blockExternal by rememberPreference(BlockExternalDevicesKey, false)
+    return showConnect && !blockExternal
+}
+
 val LocalOpenConnectSheet = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable

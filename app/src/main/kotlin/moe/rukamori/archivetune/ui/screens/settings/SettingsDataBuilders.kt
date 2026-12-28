@@ -223,7 +223,7 @@ private fun SearchResultSwitch(
 ) {
     val (checked, onCheckedChange) = rememberPreference(key, defaultValue)
     val (blockExternal) = rememberPreference(BlockExternalDevicesKey, false)
-    val blocked = blockExternal && key.name == "showCastInPlayerMenu"
+    val blocked = blockExternal && (key.name == "showCastInPlayerMenu" || key.name == "showConnectInPlayer")
     SpringySwitch(
         checked = checked && !blocked,
         enabled = !blocked,

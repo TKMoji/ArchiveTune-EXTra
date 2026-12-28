@@ -654,9 +654,13 @@ fun PlayerSettings(
                     ) {
                         SwitchPreference(
                             title = { Text(stringResource(R.string.show_connect_in_player)) },
-                            description = stringResource(R.string.show_connect_in_player_desc),
-                            checked = showConnectInPlayer,
+                            description =
+                                stringResource(
+                                    if (blockExternal) R.string.blocked_hint else R.string.show_connect_in_player_desc,
+                                ),
+                            checked = showConnectInPlayer && !blockExternal,
                             onCheckedChange = setShowConnectInPlayer,
+                            isEnabled = !blockExternal,
                         )
                     }
                 }
