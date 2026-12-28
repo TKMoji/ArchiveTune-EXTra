@@ -2,7 +2,7 @@
 
 A personal fork of [ArchiveTune Extended](https://github.com/S1LOnik/ArchiveTune-Extended), made to suit my own preferences and add a few features I wanted.
 
-**Version 16.0.1**, currently based on ArchiveTune Extended 16.7.9.
+**Version 16.0.2**, currently based on ArchiveTune Extended 16.7.9.
 
 ## 🤖 AI disclaimer
 
@@ -10,31 +10,31 @@ I made changes in this fork with help from AI. It may contain mistakes, so pleas
 
 ## 📦 Package names
 
-- `moe.moji.archivetune`
-- `nya.moji.archivetune`
+| Icon | Edition | Package name |
+|:---:|---|---|
+| <img src="app/src/main/res/drawable-nodpi/extra_fire_preview.png" width="56" alt="Fire icon"> | EXTra Moe | `moe.moji.archivetune` |
+| <img src="app/src/main/res/drawable-nodpi/extra_water_preview.png" width="56" alt="Water icon"> | EXTra Nya | `nya.moji.archivetune` |
 
-There is currently no difference in features between the two versions, only the package name and default icon. Pick whichever you prefer, or install both to use multiple accounts. Each keeps its own data.
+There is currently no difference in features between the two, only the package name and default icon. Pick whichever you prefer, or install both to use multiple accounts. Each keeps its own data.
 
-## ✨ What’s different in EXTra (currently)
+## ✨ Main features in EXTra
 
-- **Download queue:** shows downloading, waiting and failed items, with cancel buttons. Open it by tapping the download notification, from the Downloads screen icon, or from Downloads settings.
-- **Disable device connections:** an option to turn off Google Cast, Android Auto, Automotive and ArchiveTune Connect. Music Together isn’t affected, and Bluetooth keeps working.
-- **Local files categories:** browse by folder, album or artist, with cover grids for albums and folders.
-- **Multi-select downloads:** pick several albums or songs on artist pages.
-- **My Top playlist:** choose whether to include local files.
+- **Downloads:** a queue you can open from the download notification, and a list of the songs that failed, with retry.
+- **Multi-select:** pick several albums or songs on artist pages, then download them or add them to a playlist.
+- **Local files:** browse by folder, album or artist.
+- **Disable device connections:** turn off Google Cast, Android Auto, Automotive and ArchiveTune Connect. Bluetooth keeps working.
+- **Stream error recovery:** save your account, then log out and back in from the player when a retry doesn’t help.
 - **Automatic DNS switching:** tries another DNS server when one fails.
-- **Diagnostics:** share app, device and log details from Developer settings.
-- **Its own identity:** separate icons and package names, so it can be installed alongside other editions.
 
 For the full list of inherited features, see [ArchiveTune Extended](https://github.com/S1LOnik/ArchiveTune-Extended).
 
 ## 🛠️ Minor changes and fixes
 
-- Swipe-to-add-song moved from Appearance to the player and audio settings.
-- Long-press a Recently Played song in Library to open its menu.
-- A “Restart app” prompt for the device connection, song cache and image cache settings.
-- Reorganized About page, and update checks that point to this repository.
-- Fixes for crossfade and Automix repeating audio, login returning to the sign-in page, black canvas backgrounds, the Downloads header overlapping the list, and “Now Playing” showing on other songs.
+- **Playback:** fixes for crossfade and Automix repeating audio, and for “Now Playing” showing on other songs.
+- **Library:** pinned Library chip, long-press menu for recently played songs, a local files switch for My Top playlists, and fewer duplicate local albums.
+- **Settings:** previously search-only options are now visible, options that did nothing were removed from search, and a restart prompt appears where needed.
+- **Interface:** separate app icons, a reorganized About page, and a cleaner look for the screens added in EXTra.
+- **Maintenance:** update checks point to this repository, sign-in loop and canvas background fixes, and diagnostics in Developer settings.
 
 ## 📥 Download
 

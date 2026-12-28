@@ -555,9 +555,10 @@ private fun CurrentIconCard(
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                if (icon.isDefault) {
+                val description = builtInDescription(icon.id)
+                if (description != null) {
                     Text(
-                        text = stringResource(R.string.app_icon_builtin_description),
+                        text = stringResource(description),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -657,15 +658,16 @@ private fun AppIconRow(
         },
         overlineContent = {
             IconTypeBadge(
-                isDefault = icon.isDefault,
+                isDefault = builtInDescription(icon.id) != null,
             )
         },
         supportingContent =
             {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    if (icon.isDefault) {
+                    val description = builtInDescription(icon.id)
+                    if (description != null) {
                         Text(
-                            text = stringResource(R.string.app_icon_builtin_description),
+                            text = stringResource(description),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -703,6 +705,14 @@ private fun AppIconRow(
         )
     }
 }
+
+/** Subtext for the two icons that come with the app; community icons show their identifier. */
+private fun builtInDescription(iconId: String): Int? =
+    when (iconId) {
+        "default" -> R.string.app_icon_extra_description
+        "original" -> R.string.app_icon_builtin_description
+        else -> null
+    }
 
 @Composable
 private fun IconTypeBadge(

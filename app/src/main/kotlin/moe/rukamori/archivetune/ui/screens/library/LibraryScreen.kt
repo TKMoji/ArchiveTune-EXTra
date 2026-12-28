@@ -180,11 +180,7 @@ fun LibraryScreen(
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .clipToBounds()
                     .layout { measurable, constraints ->
-                        // Stop once the app bar is hidden, so the filter chips stay in reach.
-                        val offset =
-                            scrollBehavior.state.heightOffset
-                                .roundToInt()
-                                .coerceIn(-AppBarHeight.roundToPx(), 0)
+                        val offset = scrollBehavior.state.heightOffset.roundToInt()
                         val placeable = measurable.measure(
                             constraints.copy(
                                 minHeight = (constraints.minHeight - offset).coerceAtLeast(0),
@@ -198,6 +194,8 @@ fun LibraryScreen(
                     .padding(top = AppBarHeight),
         ) {
             val tabListState = rememberLazyListState()
+            // The Library chip stays pinned; only the chips after it scroll.
+            val scrollingFilters = remember(libraryFilters) { libraryFilters.filter { it != LibraryFilter.LIBRARY } }
             val coroutineScope = rememberCoroutineScope()
 
             LaunchedEffect(defaultFilter, libraryFilters) {
@@ -231,10 +229,14 @@ fun LibraryScreen(
                         else -> 116.dp
                     }
                 val screenWidth = configuration.screenWidthDp.dp
-                val targetOffsetDp = (screenWidth - tabWidth) / 2
+                val pinnedWidth = 152.dp
+                val targetOffsetDp = ((screenWidth - pinnedWidth - tabWidth) / 2).coerceAtLeast(0.dp)
                 val targetOffsetPx = with(density) { targetOffsetDp.roundToPx() }
 
-                tabListState.animateScrollToItem(targetPage, scrollOffset = -targetOffsetPx)
+                val chipIndex = scrollingFilters.indexOf(targetFilter)
+                if (chipIndex >= 0) {
+                    tabListState.animateScrollToItem(chipIndex, scrollOffset = -targetOffsetPx)
+                }
 
                 when (targetFilter) {
                     LibraryFilter.LIBRARY -> moe.rukamori.archivetune.ui.mascot.MascotEventBus.emit(moe.rukamori.archivetune.ui.mascot.MascotEvent.LibraryGeneral)
@@ -359,54 +361,69 @@ fun LibraryScreen(
                 }
                 }
 
-                LazyRow(
-                    state = tabListState,
+                val filterChip: @Composable (LibraryFilter) -> Unit = { filter ->
+                    val page = libraryFilters.indexOf(filter)
+                    val label =
+                        when (filter) {
+                            LibraryFilter.LIBRARY -> stringResource(R.string.filter_library)
+                            LibraryFilter.PLAYLISTS -> stringResource(R.string.youtube_music)
+                            LibraryFilter.PODCASTS -> stringResource(R.string.podcast)
+                            LibraryFilter.SPOTIFY -> stringResource(R.string.spotify_playlists)
+                            LibraryFilter.SOUNDCLOUD -> stringResource(R.string.filter_soundcloud)
+                            LibraryFilter.SONGS -> stringResource(R.string.songs)
+                            LibraryFilter.ARTISTS -> stringResource(R.string.artists)
+                            LibraryFilter.ALBUMS -> stringResource(R.string.albums)
+                        }
+                    val iconRes =
+                        when (filter) {
+                            LibraryFilter.LIBRARY -> R.drawable.graphic_eq
+                            LibraryFilter.PLAYLISTS -> R.drawable.ic_youtube_music
+                            LibraryFilter.PODCASTS -> R.drawable.mic
+                            LibraryFilter.SPOTIFY -> R.drawable.spotify_icon
+                            LibraryFilter.SOUNDCLOUD -> R.drawable.soundcloud_icon
+                            LibraryFilter.SONGS -> R.drawable.music_note
+                            LibraryFilter.ARTISTS -> R.drawable.person
+                            LibraryFilter.ALBUMS -> R.drawable.album
+                        }
+                    ExpressiveTabChip(
+                        label = label,
+                        iconRes = iconRes,
+                        selected = currentFilter == filter,
+                        onClick = {
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(page)
+                            }
+                        },
+                    )
+                }
+
+                Row(
                     modifier =
                         Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp),
-                    contentPadding = PaddingValues(horizontal = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    items(
-                        items = libraryFilters,
-                        key = { filter -> filter.name },
-                        contentType = { "library_filter_chip" },
-                    ) { filter ->
-                        val page = libraryFilters.indexOf(filter)
-                        val label =
-                            when (filter) {
-                                LibraryFilter.LIBRARY -> stringResource(R.string.filter_library)
-                                LibraryFilter.PLAYLISTS -> stringResource(R.string.youtube_music)
-                                LibraryFilter.PODCASTS -> stringResource(R.string.podcast)
-                                LibraryFilter.SPOTIFY -> stringResource(R.string.spotify_playlists)
-                                LibraryFilter.SOUNDCLOUD -> stringResource(R.string.filter_soundcloud)
-                                LibraryFilter.SONGS -> stringResource(R.string.songs)
-                                LibraryFilter.ARTISTS -> stringResource(R.string.artists)
-                                LibraryFilter.ALBUMS -> stringResource(R.string.albums)
-                            }
-                        val iconRes =
-                            when (filter) {
-                                LibraryFilter.LIBRARY -> R.drawable.graphic_eq
-                                LibraryFilter.PLAYLISTS -> R.drawable.ic_youtube_music
-                                LibraryFilter.PODCASTS -> R.drawable.mic
-                                LibraryFilter.SPOTIFY -> R.drawable.spotify_icon
-                                LibraryFilter.SOUNDCLOUD -> R.drawable.soundcloud_icon
-                                LibraryFilter.SONGS -> R.drawable.music_note
-                                LibraryFilter.ARTISTS -> R.drawable.person
-                                LibraryFilter.ALBUMS -> R.drawable.album
-                            }
-                        ExpressiveTabChip(
-                            label = label,
-                            iconRes = iconRes,
-                            selected = currentFilter == filter,
-                            onClick = {
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(page)
-                                }
-                            },
-                        )
+                    if (LibraryFilter.LIBRARY in libraryFilters) {
+                        Box(Modifier.padding(start = 24.dp)) {
+                            filterChip(LibraryFilter.LIBRARY)
+                        }
+                    }
+                    LazyRow(
+                        state = tabListState,
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(end = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        items(
+                            items = scrollingFilters,
+                            key = { filter -> filter.name },
+                            contentType = { "library_filter_chip" },
+                        ) { filter ->
+                            filterChip(filter)
+                        }
                     }
                 }
             }

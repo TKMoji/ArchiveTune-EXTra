@@ -130,18 +130,20 @@ class LocalSongScanner @Inject constructor(
                         )
                     }
                     val albumIds = mutableMapOf<String, String>()
-                    enriched.tracks.filter { it.albumName != null }.groupBy(::albumKey).forEach { (key, tracks) ->
-                        val albumArtistIds = albumArtistNames(tracks.first()).map { name ->
+                    groupAlbumTracks(enriched.tracks).forEach { tracks ->
+                        val artistNames = groupArtistNames(tracks)
+                        val albumArtistIds = artistNames.map { name ->
                             artistIds.getValue(LocalMusicIdentity.normalize(name))
                         }.distinct()
                         val previousIds = tracks.mapNotNull { existingSongs[it.id]?.song?.albumId }.toSet()
-                        albumIds[key] = resolver.resolveAlbum(tracks, albumArtistIds, previousIds)
+                        val albumId = resolver.resolveAlbum(tracks, artistNames, albumArtistIds, previousIds)
+                        tracks.forEach { albumIds[it.id] = albumId }
                     }
                     enriched.tracks.forEach { track ->
                         currentCoroutineContext().ensureActive()
                         val existing = existingSongs[track.id]?.song
                         val oldFormat = existingFormats[track.id]
-                        val albumId = track.albumName?.let { albumIds[albumKey(track)] }
+                        val albumId = albumIds[track.id]
                         val base = existing ?: SongEntity(id = track.id, title = track.title, dateDownload = null)
                         upsert(base.copy(
                             title = if (base.titleOverride) base.title else track.title,
@@ -289,13 +291,21 @@ class LocalSongScanner @Inject constructor(
             return id
         }
 
-        fun resolveAlbum(tracks: List<LocalTrackRecord>, artistIds: List<String>, previousIds: Set<String>): String {
+        fun resolveAlbum(
+            tracks: List<LocalTrackRecord>,
+            artistNames: List<String>,
+            artistIds: List<String>,
+            previousIds: Set<String>,
+        ): String {
             val first = tracks.first()
             val title = requireNotNull(first.albumName)
-            val names = albumArtistNames(first).map(LocalMusicIdentity::normalize).toSet()
+            val names = artistNames.map(LocalMusicIdentity::normalize).toSet()
             val year = tracks.mapNotNull(LocalTrackRecord::year).firstOrNull()
             val candidates = albums.values.filter { album ->
-                sameName(album.title, title) && (year == null || album.year == null || year == album.year) && albumArtists[album.id] == names
+                sameName(album.title, title) &&
+                    // A local album these songs were already in is merged, even if its artists differ.
+                    ((album.isLocal && album.id in previousIds) ||
+                        ((year == null || album.year == null || year == album.year) && albumArtists[album.id] == names))
             }
             val remote = candidates.filter { !it.isLocal }.singleOrNull()
             val remoteId = tracks.mapNotNull(LocalTrackRecord::remoteAlbumId).distinct().singleOrNull()
@@ -431,6 +441,8 @@ class LocalSongScanner @Inject constructor(
                     artists = artist?.let(::splitArtistNames).orEmpty().ifEmpty { listOf(unknownArtist) },
                     albumName = album,
                     albumArtist = metadata.albumArtist ?: cleanTag(it.getStringOrNull(albumArtistIndex)),
+                    taggedAlbumArtist = metadata.albumArtist ?: cleanTag(it.getStringOrNull(albumArtistIndex)),
+                    folder = folder.orEmpty(),
                     trackNumber = metadata.trackNumber ?: encodedTrack?.rem(1000)?.takeIf { value -> value > 0 },
                     discNumber = metadata.discNumber ?: encodedTrack?.div(1000)?.takeIf { value -> value > 0 },
                     durationSeconds = duration,
@@ -462,6 +474,64 @@ class LocalSongScanner @Inject constructor(
 
     private fun albumKey(track: LocalTrackRecord): String =
         "${LocalMusicIdentity.normalize(track.albumName.orEmpty())}|${albumArtistNames(track).map(LocalMusicIdentity::normalize).sorted().joinToString("\u0000")}"
+
+    /**
+     * Splits tracks into albums. Tracks with the same album title belong together when they share
+     * an album artist, a track artist or a folder, unless their files name different album artists.
+     */
+    private fun groupAlbumTracks(tracks: List<LocalTrackRecord>): List<List<LocalTrackRecord>> {
+        val unknown = LocalMusicIdentity.normalize(context.getString(R.string.unknown_artist))
+        return tracks
+            .filter { it.albumName != null }
+            .groupBy { LocalMusicIdentity.normalize(it.albumName.orEmpty()) }
+            .values
+            .flatMap { sameTitle ->
+                val groups = mutableListOf<AlbumGroup>()
+                sameTitle.groupBy(::albumKey).values.forEach { keyed ->
+                    val merged = AlbumGroup(
+                        tracks = keyed.toMutableList(),
+                        taggedArtists = keyed.flatMap(::taggedAlbumArtistNames)
+                            .map(LocalMusicIdentity::normalize).toMutableSet(),
+                        artists = keyed.flatMap { it.artists }
+                            .map(LocalMusicIdentity::normalize).filterTo(mutableSetOf()) { it != unknown },
+                        folders = keyed.mapTo(mutableSetOf()) { it.folder }.apply { remove("") },
+                    )
+                    val matches = groups.filter { it.belongsWith(merged) }
+                    matches.forEach { match ->
+                        if (match.belongsWith(merged)) {
+                            merged.absorb(match)
+                            groups.remove(match)
+                        }
+                    }
+                    groups += merged
+                }
+                groups.map { it.tracks }
+            }
+    }
+
+    private fun groupArtistNames(tracks: List<LocalTrackRecord>): List<String> {
+        val tagged = tracks.flatMap(::taggedAlbumArtistNames).distinctBy(LocalMusicIdentity::normalize)
+        if (tagged.isNotEmpty()) return tagged
+        val shared = tracks
+            .map { track -> track.artists.map(LocalMusicIdentity::normalize).toSet() }
+            .reduce { common, next -> common intersect next }
+        if (shared.isNotEmpty()) {
+            return tracks.first().artists.filter { LocalMusicIdentity.normalize(it) in shared }
+        }
+        return tracks.flatMap(::albumArtistNames).distinctBy(LocalMusicIdentity::normalize)
+    }
+
+    /**
+     * Album artists written in the file itself. Online lookups are ignored, and so is an album
+     * artist that only repeats the track artist, which many downloaders write on every song.
+     */
+    private fun taggedAlbumArtistNames(track: LocalTrackRecord): List<String> {
+        val tagged = track.taggedAlbumArtist?.let(::splitArtistNames).orEmpty()
+        val mirrorsTrackArtist =
+            tagged.map(LocalMusicIdentity::normalize).toSet() ==
+                track.artists.map(LocalMusicIdentity::normalize).toSet()
+        return if (mirrorsTrackArtist) emptyList() else tagged
+    }
 
     private fun sameName(first: String, second: String): Boolean =
         LocalMusicIdentity.normalize(first) == LocalMusicIdentity.normalize(second)
@@ -577,7 +647,29 @@ class LocalSongScanner @Inject constructor(
         val matchedArtistName: String? = null,
         val artistThumbnailUrl: String? = null,
         val remoteAlbumId: String? = null,
+        val taggedAlbumArtist: String? = null,
+        val folder: String = "",
     )
+
+    private class AlbumGroup(
+        val tracks: MutableList<LocalTrackRecord>,
+        val taggedArtists: MutableSet<String>,
+        val artists: MutableSet<String>,
+        val folders: MutableSet<String>,
+    ) {
+        fun belongsWith(other: AlbumGroup): Boolean {
+            val bothTagged = taggedArtists.isNotEmpty() && other.taggedArtists.isNotEmpty()
+            if (bothTagged) return taggedArtists.any(other.taggedArtists::contains)
+            return artists.any(other.artists::contains) || folders.any(other.folders::contains)
+        }
+
+        fun absorb(other: AlbumGroup) {
+            tracks += other.tracks
+            taggedArtists += other.taggedArtists
+            artists += other.artists
+            folders += other.folders
+        }
+    }
 
     private companion object {
         val AlbumArtUri: Uri = Uri.parse("content://media/external/audio/albumart")

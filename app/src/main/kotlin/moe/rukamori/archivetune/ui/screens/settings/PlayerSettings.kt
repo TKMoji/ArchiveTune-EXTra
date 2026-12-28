@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.constants.EnableVideoPlaybackKey
 import moe.rukamori.archivetune.constants.SwipeToSongKey
 import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
 import android.content.ComponentName
@@ -621,12 +622,14 @@ fun PlayerSettings(
         ) {
             PreferenceGroup(title = stringResource(R.string.settings_player_basic_title)) {
                 item {
-                    val (swipeToSong, onSwipeToSongChange) = rememberPreference(SwipeToSongKey, false)
+                    val (videoPlayback, onVideoPlaybackChange) = rememberPreference(EnableVideoPlaybackKey, true)
                     SwitchPreference(
-                        title = { Text(stringResource(R.string.swipe_song_to_add)) },
-                        icon = { Icon(painterResource(R.drawable.swipe), null) },
-                        checked = swipeToSong,
-                        onCheckedChange = onSwipeToSongChange,
+                        modifier = preferencePositions.modifierFor("enable_video_playback"),
+                        title = { Text(stringResource(R.string.enable_video_playback)) },
+                        description = stringResource(R.string.enable_video_playback_desc),
+                        icon = { Icon(painterResource(R.drawable.slow_motion_video), null) },
+                        checked = videoPlayback,
+                        onCheckedChange = onVideoPlaybackChange,
                     )
                 }
 
@@ -1074,6 +1077,17 @@ fun PlayerSettings(
             }
 
             PreferenceGroup(title = stringResource(R.string.misc)) {
+                item {
+                    val (swipeToSong, onSwipeToSongChange) = rememberPreference(SwipeToSongKey, false)
+                    SwitchPreference(
+                        modifier = preferencePositions.modifierFor("swipe_to_song"),
+                        title = { Text(stringResource(R.string.swipe_song_to_add)) },
+                        icon = { Icon(painterResource(R.drawable.swipe), null) },
+                        checked = swipeToSong,
+                        onCheckedChange = onSwipeToSongChange,
+                    )
+                }
+
                 item {
                     SwitchPreference(
                         modifier = preferencePositions.modifierFor("stop_task_clear", "stop_music_on_task_clear"),

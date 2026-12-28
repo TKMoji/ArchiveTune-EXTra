@@ -15,39 +15,71 @@ import moe.rukamori.archivetune.playback.DownloadUtil
 import moe.rukamori.archivetune.ui.utils.HeaderDownloadItem
 import moe.rukamori.archivetune.ui.utils.sendAddMissingDownloads
 
-/** Downloads every song in the selected songs, albums and playlists. Returns how many items failed. */
-suspend fun downloadSelected(
-    context: Context,
+/** The songs behind a selection, and how many selected items could not be loaded. */
+data class SelectedSongs(
+    val songs: List<SongItem>,
+    val failedItems: Int,
+)
+
+/**
+ * Loads every song of the selected songs, albums and playlists, and saves them to the database
+ * so they can be downloaded or added to a playlist.
+ */
+suspend fun loadSelectedSongs(
     database: MusicDatabase,
-    downloadUtil: DownloadUtil,
     items: List<YTItem>,
-): Int {
-    var failed = 0
-    for (item in items) {
+): SelectedSongs =
+    withContext(Dispatchers.IO) {
+        var failed = 0
         val songs =
-            withContext(Dispatchers.IO) {
-                when (item) {
-                    is SongItem -> listOf(item)
-                    is AlbumItem -> YouTube.album(item.id).getOrNull()?.songs
-                    is PlaylistItem -> YouTube.playlist(item.id).getOrNull()?.songs
-                    else -> null
-                }
-            }
-        if (songs.isNullOrEmpty()) {
-            failed++
-            continue
-        }
-        database.transaction { songs.forEach { insert(it.toMediaMetadata()) } }
-        sendAddMissingDownloads(
-            context,
-            songs.map { HeaderDownloadItem(it.id, it.title) },
-            downloadUtil.downloads.value,
-        )
+            items.flatMap { item ->
+                val found =
+                    when (item) {
+                        is SongItem -> listOf(item)
+                        is AlbumItem -> YouTube.album(item.id).getOrNull()?.songs
+                        is PlaylistItem -> allPlaylistSongs(item.id)
+                        else -> null
+                    }
+                if (found.isNullOrEmpty()) failed++
+                found.orEmpty()
+            }.distinctBy { it.id }
+        database.withTransaction { songs.forEach { insert(it.toMediaMetadata()) } }
+        SelectedSongs(songs, failed)
     }
-    return failed
+
+/** A playlist is delivered in pages, so keeps asking until there are none left. */
+private suspend fun allPlaylistSongs(playlistId: String): List<SongItem>? {
+    val page = YouTube.playlist(playlistId).getOrNull() ?: return null
+    val songs = page.songs.toMutableList()
+    var continuation = page.songsContinuation
+    val visited = mutableSetOf<String>()
+    while (continuation != null && visited.add(continuation)) {
+        val next = YouTube.playlistContinuation(continuation, playlistId).getOrNull() ?: break
+        songs += next.songs
+        continuation = next.continuation
+    }
+    return songs
 }
 
-/** The same for albums already in the library. */
+fun downloadSongs(
+    context: Context,
+    downloadUtil: DownloadUtil,
+    songs: List<SongItem>,
+) {
+    sendAddMissingDownloads(
+        context,
+        songs.map { HeaderDownloadItem(it.id, it.title) },
+        downloadUtil.downloads.value,
+    )
+}
+
+/** Song ids of albums already in the library, in the order selected. */
+suspend fun librarySongIds(
+    database: MusicDatabase,
+    albumIds: List<String>,
+): List<String> = albumIds.flatMap { albumId -> database.albumSongs(albumId).first().map { it.id } }.distinct()
+
+/** Downloads albums already in the library. */
 suspend fun downloadLibraryAlbums(
     context: Context,
     database: MusicDatabase,

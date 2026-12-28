@@ -9,6 +9,9 @@
 
 package moe.rukamori.archivetune.ui.player
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import moe.rukamori.archivetune.utils.YTPlayerUtils
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Surface
 import moe.rukamori.archivetune.constants.ShowConnectInPlayerKey
@@ -2946,6 +2949,27 @@ fun BottomSheetPlayer(
     }
     }
 
+    // "Log out and log in again" is offered once a retry has failed for the same song.
+    var retriedMediaId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showReloginDialog by rememberSaveable { mutableStateOf(false) }
+    val reloginContext = LocalContext.current
+    val reloginScope = rememberCoroutineScope()
+
+    if (showReloginDialog) {
+        ReloginDialog(
+            onDismiss = { showReloginDialog = false },
+            onConfirm = {
+                showReloginDialog = false
+                reloginScope.launch {
+                    saveAccountAndLogOut(reloginContext.applicationContext)
+                    retriedMediaId = null
+                    dismissPlaybackError()
+                    navigateToLogin(null)
+                }
+            },
+        )
+    }
+
     val activePlaybackError = playbackError
     val isRecoveryDestination =
         currentRoute?.startsWith(LOGIN_ROUTE) == true || currentRoute == PO_TOKEN_ROUTE
@@ -2956,11 +2980,23 @@ fun BottomSheetPlayer(
                 { navigateToLogin(errorInfo.loginRecoveryUrl) }
             }
 
+        val isAccountError =
+            remember(activePlaybackError) {
+                YTPlayerUtils.isBotDetectionException(activePlaybackError) || errorInfo.loginRecoveryUrl != null
+            }
+        val offerRelogin =
+            isYouTubeLoggedIn && isAccountError &&
+                retriedMediaId != null && retriedMediaId == mediaMetadata?.id
+
         PlaybackErrorDialog(
             error = activePlaybackError,
             showLoginAction = !isYouTubeLoggedIn,
             showPoTokenLoginAction = !isPoTokenLoggedIn,
-            onRetry = retryPlayback,
+            onRetry = {
+                retriedMediaId = mediaMetadata?.id
+                retryPlayback()
+            },
+            onRelogin = if (offerRelogin) ({ showReloginDialog = true }) else null,
             onClose = dismissPlaybackError,
             onLogin = loginClick,
             onPoTokenLogin = navigateToPoTokenLogin,

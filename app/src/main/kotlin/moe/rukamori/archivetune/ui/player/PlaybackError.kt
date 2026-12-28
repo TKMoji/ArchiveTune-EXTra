@@ -67,6 +67,7 @@ fun PlaybackErrorDialog(
     onClose: () -> Unit,
     onLogin: () -> Unit,
     onPoTokenLogin: () -> Unit,
+    onRelogin: (() -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -208,6 +209,7 @@ fun PlaybackErrorDialog(
                             onCopy = onCopyClick,
                             onLogin = onLogin,
                             onPoTokenLogin = onPoTokenLogin,
+                            onRelogin = onRelogin,
                         )
                     } else {
                         PlaybackErrorCompactContent(
@@ -227,6 +229,7 @@ fun PlaybackErrorDialog(
                             onCopy = onCopyClick,
                             onLogin = onLogin,
                             onPoTokenLogin = onPoTokenLogin,
+                            onRelogin = onRelogin,
                         )
                     }
                 }
@@ -253,6 +256,7 @@ private fun PlaybackErrorCompactContent(
     onCopy: () -> Unit,
     onLogin: () -> Unit,
     onPoTokenLogin: () -> Unit,
+    onRelogin: (() -> Unit)?,
 ) {
     Column(
         modifier =
@@ -287,6 +291,7 @@ private fun PlaybackErrorCompactContent(
             onCopy = onCopy,
             onLogin = onLogin,
             onPoTokenLogin = onPoTokenLogin,
+            onRelogin = onRelogin,
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -310,6 +315,7 @@ private fun PlaybackErrorExpandedContent(
     onCopy: () -> Unit,
     onLogin: () -> Unit,
     onPoTokenLogin: () -> Unit,
+    onRelogin: (() -> Unit)?,
 ) {
     Row(
         modifier =
@@ -348,6 +354,7 @@ private fun PlaybackErrorExpandedContent(
                 onCopy = onCopy,
                 onLogin = onLogin,
                 onPoTokenLogin = onPoTokenLogin,
+                onRelogin = onRelogin,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -444,6 +451,7 @@ private fun PlaybackErrorActions(
     onCopy: () -> Unit,
     onLogin: () -> Unit,
     onPoTokenLogin: () -> Unit,
+    onRelogin: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     FlowRow(
@@ -470,6 +478,14 @@ private fun PlaybackErrorActions(
                 PlaybackErrorActionContent(
                     icon = R.drawable.player_token,
                     label = poTokenLoginText,
+                )
+            }
+        }
+        if (onRelogin != null) {
+            OutlinedButton(onClick = onRelogin) {
+                PlaybackErrorActionContent(
+                    icon = R.drawable.player_login,
+                    label = stringResource(R.string.relogin_action),
                 )
             }
         }

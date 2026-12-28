@@ -1,5 +1,11 @@
 package moe.rukamori.archivetune.ui.component
 
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -8,9 +14,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.Alignment
@@ -37,20 +41,35 @@ object RestartNotice {
 fun RestartNoticeBar() {
     if (RestartNotice.pending.isEmpty()) return
     val context = LocalContext.current
-    Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
-        Row(
-            modifier = Modifier
+    // A floating card, like the groups on the settings screens.
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier =
+            Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom))
                 .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(
+                painter = painterResource(R.drawable.replay),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
             Column(Modifier.weight(1f)) {
                 RestartNotice.pending.keys.forEach { nameRes ->
-                    Text(stringResource(R.string.setting_needs_restart, stringResource(nameRes)))
+                    Text(
+                        text = stringResource(R.string.setting_needs_restart, stringResource(nameRes)),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
-            TextButton(onClick = { context.restartApp() }) {
+            FilledTonalButton(onClick = { context.restartApp() }) {
                 Text(stringResource(R.string.restart_app))
             }
         }

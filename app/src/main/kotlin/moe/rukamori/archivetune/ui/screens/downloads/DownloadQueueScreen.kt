@@ -1,7 +1,29 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package moe.rukamori.archivetune.ui.screens.downloads
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import moe.rukamori.archivetune.ui.utils.backToMain
+import moe.rukamori.archivetune.ui.component.IconButton as AppIconButton
+import moe.rukamori.archivetune.ui.component.EmptyPlaceholder
+import moe.rukamori.archivetune.constants.DownloadSourceConfig
+import moe.rukamori.archivetune.LocalDatabase
+import coil3.compose.AsyncImage
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.remember
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,8 +35,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -56,11 +76,18 @@ fun DownloadQueueScreen(navController: NavController) {
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.download_queue)) },
+                title = {
+                    Text(stringResource(R.string.download_queue), fontWeight = FontWeight.Bold)
+                },
                 navigationIcon = {
-                    IconButton(onClick = { navController.navigateUp() }) {
+                    AppIconButton(
+                        onClick = navController::navigateUp,
+                        onLongClick = navController::backToMain,
+                    ) {
                         Icon(painterResource(R.drawable.arrow_back), stringResource(R.string.back_button_desc))
                     }
                 },
@@ -71,60 +98,132 @@ fun DownloadQueueScreen(navController: NavController) {
                         }
                     }
                 },
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surface,
+                    ),
             )
         },
     ) { padding ->
         if (sections.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.download_queue_empty))
-            }
+            EmptyPlaceholder(
+                icon = R.drawable.download,
+                text = stringResource(R.string.download_queue_empty),
+                modifier = Modifier.padding(padding),
+            )
         } else {
+            val playerPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentPadding = LocalPlayerAwareWindowInsets.current
-                    .asPaddingValues().let { insets ->
-                        androidx.compose.foundation.layout.PaddingValues(bottom = insets.calculateBottomPadding())
-                    },
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                contentPadding =
+                    PaddingValues(
+                        start = 16.dp,
+                        top = padding.calculateTopPadding() + 8.dp,
+                        end = 16.dp,
+                        bottom = playerPadding.calculateBottomPadding() + 24.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 sections.forEach { (title, entries) ->
                     item(key = title) {
                         Text(
                             text = stringResource(title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).padding(top = 8.dp),
                         )
                     }
                     items(entries, key = { it.request.id }) { download ->
-                        ListItem(
-                            headlineContent = {
-                                Text(Util.fromUtf8Bytes(download.request.data).ifBlank { download.request.id })
-                            },
-                            supportingContent = {
-                                if (download.state == Download.STATE_DOWNLOADING) {
-                                    val percent = download.percentDownloaded
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        if (percent >= 0f) {
-                                            Text("${percent.toInt()}%")
-                                            LinearProgressIndicator(
-                                                progress = { percent / 100f },
-                                                modifier = Modifier.fillMaxWidth(),
-                                            )
-                                        } else {
-                                            LinearProgressIndicator(Modifier.fillMaxWidth())
-                                        }
-                                    }
-                                }
-                            },
-                            trailingContent = {
-                                IconButton(onClick = { remove(download) }) {
-                                    Icon(painterResource(R.drawable.close), stringResource(android.R.string.cancel))
-                                }
-                            },
+                        DownloadQueueItem(
+                            download = download,
+                            onRemove = { remove(download) },
+                            modifier = Modifier.fillMaxWidth().widthIn(max = 840.dp).animateItem(),
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DownloadQueueItem(
+    download: Download,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val database = LocalDatabase.current
+    val songId = DownloadSourceConfig.downloadIdToSongId(download.request.id)
+    val songFlow = remember(songId) { database.song(songId) }
+    val song by songFlow.collectAsStateWithLifecycle(initialValue = null)
+    val containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+
+    Card(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+    ) {
+        ListItem(
+            headlineContent = {
+                Text(
+                    text =
+                        song?.song?.title
+                            ?: Util.fromUtf8Bytes(download.request.data).ifBlank { download.request.id },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            supportingContent = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    song?.artists?.joinToString { it.name }?.takeIf { it.isNotBlank() }?.let { artists ->
+                        Text(text = artists, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    when (download.state) {
+                        Download.STATE_DOWNLOADING -> {
+                            val percent = download.percentDownloaded
+                            if (percent >= 0f) {
+                                Text(
+                                    text = stringResource(R.string.download_progress_percent, percent.toInt()),
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                                LinearWavyProgressIndicator(
+                                    progress = { percent / 100f },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            } else {
+                                LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                            }
+                        }
+
+                        Download.STATE_FAILED ->
+                            Text(
+                                text = stringResource(R.string.download_failed_state),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                    }
+                }
+            },
+            leadingContent = {
+                AsyncImage(
+                    model = song?.song?.thumbnailUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    placeholder = painterResource(R.drawable.music_note),
+                    error = painterResource(R.drawable.music_note),
+                    modifier = Modifier.size(64.dp).clip(MaterialTheme.shapes.medium),
+                )
+            },
+            trailingContent = {
+                FilledTonalIconButton(onClick = onRemove) {
+                    Icon(painterResource(R.drawable.close), stringResource(android.R.string.cancel))
+                }
+            },
+            colors = ListItemDefaults.colors(containerColor = containerColor),
+        )
     }
 }

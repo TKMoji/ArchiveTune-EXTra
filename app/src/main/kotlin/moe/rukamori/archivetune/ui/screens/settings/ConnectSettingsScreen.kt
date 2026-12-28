@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.ui.component.PreferenceGroup
 import moe.rukamori.archivetune.ui.component.PreferenceEntry
 import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
 import android.content.ClipboardManager
@@ -221,11 +222,16 @@ fun ConnectSettingsScreen(
         ) {
             val (blockExternal) = rememberPreference(BlockExternalDevicesKey, false)
             if (blockExternal) {
-                PreferenceEntry(
-                    title = { Text("ArchiveTune Connect") },
-                    description = stringResource(R.string.blocked_hint),
-                    isEnabled = false,
-                )
+                PreferenceGroup {
+                    item {
+                        PreferenceEntry(
+                            title = { Text("ArchiveTune Connect") },
+                            description = stringResource(R.string.blocked_hint),
+                            icon = { Icon(painterResource(R.drawable.security), null) },
+                            isEnabled = false,
+                        )
+                    }
+                }
             } else {
             // Connection Status Card
             Surface(

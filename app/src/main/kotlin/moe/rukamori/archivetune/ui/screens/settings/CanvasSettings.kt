@@ -9,6 +9,13 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.utils.rememberEnumPreference
+import moe.rukamori.archivetune.utils.rememberPreference
+import moe.rukamori.archivetune.constants.CanvasAudioReactiveKey
+import moe.rukamori.archivetune.constants.ProceduralCanvasStyle
+import moe.rukamori.archivetune.constants.ProceduralArtworkStyleKey
+import moe.rukamori.archivetune.constants.ProceduralArtworkEnabledKey
+import moe.rukamori.archivetune.constants.SpotifyCanvasKey
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -214,6 +221,8 @@ private fun CanvasSettingsBody(
             }
         }
 
+        ExtraCanvasPreferences()
+
         CanvasHealthPreferences(
             model = model,
             onRefresh = onRefresh,
@@ -251,6 +260,69 @@ private fun CanvasSettingsBody(
         model = model,
         onAction = onAction,
     )
+}
+
+@Composable
+private fun ExtraCanvasPreferences() {
+    val (spotifyCanvas, onSpotifyCanvasChange) = rememberPreference(SpotifyCanvasKey, defaultValue = false)
+    val (animateArtwork, onAnimateArtworkChange) =
+        rememberPreference(ProceduralArtworkEnabledKey, defaultValue = false)
+    val (motionStyle, onMotionStyleChange) =
+        rememberEnumPreference(ProceduralArtworkStyleKey, defaultValue = ProceduralCanvasStyle.KAWARP)
+    val (audioReactive, onAudioReactiveChange) = rememberPreference(CanvasAudioReactiveKey, defaultValue = false)
+
+    PreferenceGroup(title = stringResource(R.string.spotify_canvas)) {
+        item {
+            SwitchPreference(
+                title = { Text(stringResource(R.string.spotify_canvas)) },
+                description = stringResource(R.string.spotify_canvas_desc),
+                icon = { Icon(painterResource(R.drawable.motion_photos_on), null) },
+                checked = spotifyCanvas,
+                onCheckedChange = onSpotifyCanvasChange,
+            )
+        }
+    }
+
+    PreferenceGroup(title = stringResource(R.string.procedural_artwork_group_title)) {
+        item {
+            SwitchPreference(
+                title = { Text(stringResource(R.string.procedural_artwork_title)) },
+                description = stringResource(R.string.procedural_artwork_desc),
+                icon = { Icon(painterResource(R.drawable.slow_motion_video), null) },
+                checked = animateArtwork,
+                onCheckedChange = onAnimateArtworkChange,
+            )
+        }
+
+        item(visible = animateArtwork) {
+            ListPreference(
+                title = { Text(stringResource(R.string.procedural_artwork_style)) },
+                description = stringResource(R.string.procedural_artwork_style_desc),
+                icon = { Icon(painterResource(R.drawable.slow_motion_video), null) },
+                selectedValue = motionStyle,
+                values = ProceduralCanvasStyle.entries.toList(),
+                valueText = { style ->
+                    stringResource(
+                        when (style) {
+                            ProceduralCanvasStyle.KAWARP -> R.string.procedural_style_kawarp
+                            ProceduralCanvasStyle.SQUARE_TUNNEL -> R.string.procedural_style_square_tunnel
+                        },
+                    )
+                },
+                onValueSelected = onMotionStyleChange,
+            )
+        }
+
+        item(visible = animateArtwork) {
+            SwitchPreference(
+                title = { Text(stringResource(R.string.canvas_audio_reactive_title)) },
+                description = stringResource(R.string.canvas_audio_reactive_desc),
+                icon = { Icon(painterResource(R.drawable.graphic_eq), null) },
+                checked = audioReactive,
+                onCheckedChange = onAudioReactiveChange,
+            )
+        }
+    }
 }
 
 @Composable

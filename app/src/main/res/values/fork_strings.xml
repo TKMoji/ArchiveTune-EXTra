@@ -166,4 +166,20 @@
     <string name="preload_songs_count">%d songs</string>
     <string name="tiktok_main_lyrics">Show lyrics on main player</string>
     <string name="tiktok_main_lyrics_desc">Display a scrolling karaoke lyrics strip with word animation, translation and romanisation on the TikTok player screen, aligned with the song info</string>
+    <string name="download_failed_tab">Failed</string>
+    <string name="no_failed_downloads">No failed downloads</string>
+    <string name="select_items">Select</string>
+    <string name="selection_load_failed">%1$d item(s) could not be loaded</string>
+    <string name="added_to_downloads">Added to downloads</string>
+    <string name="relogin_action">Log out and log in again</string>
+    <string name="relogin_title">Log in again?</string>
+    <string name="relogin_saved_message">This account is saved. You will be logged out, then taken to the login screen.</string>
+    <string name="relogin_save_first_title">Save your account first</string>
+    <string name="relogin_unsaved_message">This account is not saved yet. It will be saved to the account switcher, then you will be logged out and taken to the login screen.</string>
+    <string name="relogin_confirm">Log out and log in</string>
+    <string name="relogin_save_confirm">Save and log out</string>
+    <string name="app_icon_extra_description">The default icon of this package</string>
+    <string name="local_category_folders">Folders</string>
+    <string name="include_local_files">Include local files</string>
+    <string name="song_actions">Song actions</string>
 </resources>

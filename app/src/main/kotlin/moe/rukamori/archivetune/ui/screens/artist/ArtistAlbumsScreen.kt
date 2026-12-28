@@ -8,7 +8,12 @@
 package moe.rukamori.archivetune.ui.screens.artist
 
 import moe.rukamori.archivetune.ui.component.downloadLibraryAlbums
-import moe.rukamori.archivetune.ui.component.SelectionActionsMenu
+import moe.rukamori.archivetune.ui.component.SelectionActionButtons
+import moe.rukamori.archivetune.ui.component.SelectionCloseButton
+import moe.rukamori.archivetune.ui.component.SelectionPlaylistDialog
+import moe.rukamori.archivetune.ui.component.SelectionStartMenu
+import moe.rukamori.archivetune.ui.component.SelectionTitle
+import moe.rukamori.archivetune.ui.component.librarySongIds
 import moe.rukamori.archivetune.LocalDownloadUtil
 import moe.rukamori.archivetune.LocalDatabase
 import kotlinx.coroutines.launch
@@ -108,6 +113,14 @@ fun ArtistAlbumsScreen(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    var playlistAlbumIds by remember { mutableStateOf<List<String>?>(null) }
+
+    SelectionPlaylistDialog(
+        isVisible = playlistAlbumIds != null,
+        onGetSong = { librarySongIds(database, playlistAlbumIds.orEmpty()) },
+        onDismiss = { playlistAlbumIds = null },
+        onAdded = onExitSelectionMode,
+    )
 
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -166,36 +179,46 @@ fun ArtistAlbumsScreen(
         }
 
         TopAppBar(
-            title = { Text(artist?.artist?.name.orEmpty()) },
+            title = {
+                if (inSelectMode) SelectionTitle(selection.size) else Text(artist?.artist?.name.orEmpty())
+            },
             navigationIcon = {
-                IconButton(
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain,
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.arrow_back),
-                        contentDescription = null,
-                    )
+                if (inSelectMode) {
+                    SelectionCloseButton(onExitSelectionMode)
+                } else {
+                    IconButton(
+                        onClick = navController::navigateUp,
+                        onLongClick = navController::backToMain,
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.arrow_back),
+                            contentDescription = null,
+                        )
+                    }
                 }
             },
             actions = {
-                SelectionActionsMenu(
-                    selecting = inSelectMode,
-                    selectedCount = selection.size,
-                    onStart = { inSelectMode = true },
-                    onSelectAll = {
-                        selection.clear()
-                        selection.addAll(albums.map { it.id }.distinct())
-                    },
-                    onDownload = {
-                        val chosen = selection.toList()
-                        onExitSelectionMode()
-                        coroutineScope.launch {
-                            downloadLibraryAlbums(context, database, downloadUtil, chosen)
-                        }
-                    },
-                    onCancel = onExitSelectionMode,
-                )
+                if (inSelectMode) {
+                    SelectionActionButtons(
+                        selectedCount = selection.size,
+                        totalCount = albums.distinctBy { it.id }.size,
+                        onSelectAll = {
+                            selection.clear()
+                            selection.addAll(albums.map { it.id }.distinct())
+                        },
+                        onDeselectAll = { selection.clear() },
+                        onDownload = {
+                            val chosen = selection.toList()
+                            onExitSelectionMode()
+                            coroutineScope.launch {
+                                downloadLibraryAlbums(context, database, downloadUtil, chosen)
+                            }
+                        },
+                        onAddToPlaylist = { playlistAlbumIds = selection.toList() },
+                    )
+                } else {
+                    SelectionStartMenu(onStart = { inSelectMode = true })
+                }
             },
             scrollBehavior = scrollBehavior,
         )

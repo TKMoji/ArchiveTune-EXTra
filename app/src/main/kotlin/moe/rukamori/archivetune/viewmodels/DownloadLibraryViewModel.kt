@@ -46,6 +46,7 @@ import javax.inject.Inject
 enum class DownloadLibraryTab {
     DOWNLOADED,
     PROGRESS,
+    FAILED,
 }
 
 @Immutable
@@ -421,6 +422,7 @@ class DownloadLibraryViewModel
             return copy(
                 downloadedSections = downloadedSections.filteredSections(),
                 progressSections = progressSections.filteredSections(),
+                failedSections = failedSections.filteredSections(),
             )
         }
 

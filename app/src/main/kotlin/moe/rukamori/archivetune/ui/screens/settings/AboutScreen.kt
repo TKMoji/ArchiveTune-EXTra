@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Surface
 import moe.rukamori.archivetune.BuildConfig
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -1097,25 +1098,40 @@ private fun LinkChipRow(
     }
 }
 
+/** The same hero card as the original project's tab: icon, name, then a short description. */
 @Composable
 private fun ForkIdentityCard(
     title: String,
     description: String,
 ) {
-    Surface(
+    Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(AboutSpacing.md),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(AboutSpacing.sm),
         ) {
-            Text(title, style = MaterialTheme.typography.headlineSmall)
+            SurfaceAppIcon()
             Text(
-                description,
+                text = title,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = description,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
         }
     }

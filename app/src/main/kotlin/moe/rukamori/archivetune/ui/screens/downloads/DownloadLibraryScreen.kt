@@ -455,6 +455,7 @@ private fun DownloadLibraryScreenContent(
                     auditFilter = auditFilter,
                     downloadedSections = emptyList(),
                     progressSections = emptyList(),
+                    failedSections = emptyList(),
                     contentPadding = innerPadding,
                     showAuditBadges = showAuditBadges,
                     onOpenEntry = onOpenEntry,
@@ -479,6 +480,7 @@ private fun DownloadLibraryScreenContent(
                         state.library.downloadedSections.filterAudits(auditFilter)
                     },
                     progressSections = state.library.progressSections,
+                    failedSections = state.library.failedSections,
                     contentPadding = innerPadding,
                     showAuditBadges = showAuditBadges,
                     onOpenEntry = onOpenEntry,
@@ -531,10 +533,10 @@ private fun DownloadTabs(
                     Icon(
                         painter =
                             painterResource(
-                                if (tab == DownloadLibraryTab.DOWNLOADED) {
-                                    R.drawable.offline
-                                } else {
-                                    R.drawable.download
+                                when (tab) {
+                                    DownloadLibraryTab.DOWNLOADED -> R.drawable.offline
+                                    DownloadLibraryTab.PROGRESS -> R.drawable.download
+                                    DownloadLibraryTab.FAILED -> R.drawable.error
                                 },
                             ),
                         contentDescription = null,
@@ -544,10 +546,10 @@ private fun DownloadTabs(
                     Text(
                         text =
                             stringResource(
-                                if (tab == DownloadLibraryTab.DOWNLOADED) {
-                                    R.string.filter_downloaded
-                                } else {
-                                    R.string.download_in_progress
+                                when (tab) {
+                                    DownloadLibraryTab.DOWNLOADED -> R.string.filter_downloaded
+                                    DownloadLibraryTab.PROGRESS -> R.string.download_in_progress
+                                    DownloadLibraryTab.FAILED -> R.string.download_failed_tab
                                 },
                             ),
                         maxLines = 1,
@@ -566,6 +568,7 @@ private fun DownloadPager(
     auditFilter: DownloadAuditFilter,
     downloadedSections: List<DownloadSectionUiModel>,
     progressSections: List<DownloadSectionUiModel>,
+    failedSections: List<DownloadSectionUiModel>,
     contentPadding: PaddingValues,
     showAuditBadges: Boolean,
     onOpenEntry: (DownloadEntryUiModel) -> Unit,
@@ -584,10 +587,18 @@ private fun DownloadPager(
         modifier = Modifier.fillMaxSize(),
         verticalAlignment = Alignment.Top,
     ) { page ->
-        val inProgress = page == DownloadLibraryTab.PROGRESS.ordinal
+        val isFailed = page == DownloadLibraryTab.FAILED.ordinal
+        // Failed downloads use the same queue-style controls as the ones in progress.
+        val inProgress = page == DownloadLibraryTab.PROGRESS.ordinal || isFailed
         DownloadSections(
-            sections = if (inProgress) progressSections else downloadedSections,
+            sections =
+                when {
+                    isFailed -> failedSections
+                    inProgress -> progressSections
+                    else -> downloadedSections
+                },
             inProgress = inProgress,
+            isFailed = isFailed,
             filtered = query.isNotBlank() || (!inProgress && auditFilter != DownloadAuditFilter.All),
             contentPadding = contentPadding,
             showAuditBadges = showAuditBadges,
@@ -609,6 +620,7 @@ private fun DownloadPager(
 private fun DownloadSections(
     sections: List<DownloadSectionUiModel>,
     inProgress: Boolean,
+    isFailed: Boolean,
     filtered: Boolean,
     contentPadding: PaddingValues,
     showAuditBadges: Boolean,
@@ -629,6 +641,8 @@ private fun DownloadSections(
             icon =
                 if (filtered) {
                     R.drawable.search
+                } else if (isFailed) {
+                    R.drawable.error
                 } else if (inProgress) {
                     R.drawable.download
                 } else {
@@ -638,6 +652,8 @@ private fun DownloadSections(
                 stringResource(
                     if (filtered) {
                         R.string.no_matching_downloads
+                    } else if (isFailed) {
+                        R.string.no_failed_downloads
                     } else if (inProgress) {
                         R.string.no_downloads_in_progress
                     } else {
@@ -683,6 +699,7 @@ private fun DownloadSections(
                 DownloadSectionHeader(
                     section = section,
                     inProgress = inProgress,
+                    isFailed = isFailed,
                     onPause = pauseAction,
                     onResume = resumeAction,
                     onRemove = removeAction,
@@ -718,6 +735,7 @@ private fun DownloadSections(
                 DownloadEntry(
                     entry = entry,
                     inProgress = inProgress,
+                    isFailed = isFailed,
                     showAuditBadges = showAuditBadges,
                     onOpen = openAction,
                     onInspect = remember(entry, onInspectEntry) { { onInspectEntry(entry) } },
@@ -745,6 +763,7 @@ private fun DownloadSections(
 private fun DownloadSectionHeader(
     section: DownloadSectionUiModel,
     inProgress: Boolean,
+    isFailed: Boolean,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRemove: () -> Unit,
@@ -766,7 +785,7 @@ private fun DownloadSectionHeader(
             supportingContent = {
                 Text(
                     text =
-                        if (inProgress) {
+                        if (inProgress && !isFailed) {
                             stringResource(
                                 R.string.download_progress_summary,
                                 section.percent,
@@ -797,7 +816,13 @@ private fun DownloadSectionHeader(
             },
             trailingContent = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (inProgress) {
+                    if (isFailed) {
+                        PrimaryFilledIconButton(
+                            icon = R.drawable.replay,
+                            contentDescription = stringResource(R.string.retry),
+                            onClick = onResume,
+                        )
+                    } else if (inProgress) {
                         PrimaryFilledIconButton(
                             icon = if (section.paused) R.drawable.play else R.drawable.pause,
                             contentDescription =
@@ -824,6 +849,7 @@ private fun DownloadSectionHeader(
 private fun DownloadEntry(
     entry: DownloadEntryUiModel,
     inProgress: Boolean,
+    isFailed: Boolean,
     showAuditBadges: Boolean,
     onOpen: () -> Unit,
     onInspect: () -> Unit,
@@ -861,7 +887,13 @@ private fun DownloadEntry(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (inProgress) {
+                    if (isFailed) {
+                        Text(
+                            text = stringResource(R.string.download_failed_state),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else if (inProgress) {
                         if (entry.failed) {
                             Text(
                                 text = stringResource(R.string.download_failed_state),
@@ -947,6 +979,12 @@ private fun DownloadEntry(
                                 )
                             }
                         }
+                    } else if (isFailed) {
+                        PrimaryFilledIconButton(
+                            icon = R.drawable.replay,
+                            contentDescription = stringResource(R.string.retry),
+                            onClick = onResume,
+                        )
                     } else {
                         PrimaryFilledIconButton(
                             icon = if (entry.paused) R.drawable.play else R.drawable.pause,

@@ -7,6 +7,12 @@
 
 package moe.rukamori.archivetune.ui.screens.library
 
+import moe.rukamori.archivetune.ui.component.NavigationTitle
+import moe.rukamori.archivetune.ui.component.GridItem
+import moe.rukamori.archivetune.ui.component.ChipsRow
+import moe.rukamori.archivetune.constants.ThumbnailCornerRadius
+import androidx.compose.foundation.shape.CircleShape
+import androidx.activity.compose.BackHandler
 import moe.rukamori.archivetune.ui.menu.SelectionSongMenu
 import moe.rukamori.archivetune.ui.component.LibraryAlbumGridItem
 import moe.rukamori.archivetune.LocalDatabase
@@ -14,15 +20,12 @@ import coil3.compose.AsyncImage
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.background
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.runtime.produceState
-import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.LazyRow
 import android.provider.MediaStore
 import android.content.Context
 import android.Manifest
@@ -285,6 +288,7 @@ fun LocalSongScreen(
             groupsBySongId.values.flatten().distinct().sortedBy { it.lowercase() }
         }
     val activeGroup = selectedGroup?.takeIf { it in groups }
+    BackHandler(enabled = activeGroup != null) { selectedGroup = null }
 
     val visibleSongs by remember(songs, query, sortType, sortDescending, collator, groupsBySongId, activeGroup) {
         derivedStateOf {
@@ -511,39 +515,21 @@ fun LocalSongScreen(
             }
 
             stickyHeader(key = "categories", contentType = CONTENT_TYPE_HEADER) {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background),
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(listOf("All", "Folders", "Albums", "Artists")) { name ->
-                        FilterChip(
-                            selected = category == name,
-                            onClick = {
-                                category = name
-                                selectedGroup = null
-                            },
-                            label = { Text(name) },
-                        )
-                    }
-                }
-            }
-
-            if (category == "Artists" && groups.isNotEmpty()) {
-                item(key = "groups", contentType = CONTENT_TYPE_HEADER) {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        items(groups) { group ->
-                            FilterChip(
-                                selected = activeGroup == group,
-                                onClick = { selectedGroup = if (activeGroup == group) null else group },
-                                label = { Text(group) },
-                            )
-                        }
-                    }
-                }
+                ChipsRow(
+                    chips =
+                        listOf(
+                            "All" to stringResource(R.string.filter_all),
+                            "Folders" to stringResource(R.string.local_category_folders),
+                            "Albums" to stringResource(R.string.albums),
+                            "Artists" to stringResource(R.string.artists),
+                        ),
+                    currentValue = category,
+                    onValueUpdate = {
+                        category = it
+                        selectedGroup = null
+                    },
+                    modifier = Modifier.background(MaterialTheme.colorScheme.background),
+                )
             }
 
             if (category == "Albums") {
@@ -570,55 +556,77 @@ fun LocalSongScreen(
                 }
             }
 
-            if (category == "Folders" && activeGroup == null) {
-                items(groups.chunked(3), key = { "folders_" + it.first() }) { row ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        row.forEach { folder ->
-                            val folderSongs = visibleSongs.filter { folder in groupsBySongId[it.id].orEmpty() }
-                            Column(
-                                modifier =
-                                    Modifier.weight(1f).combinedClickable(
-                                        onClick = { selectedGroup = folder },
-                                        onLongClick = {
-                                            menuState.show {
-                                                SelectionSongMenu(
-                                                    songSelection = folderSongs,
-                                                    onDismiss = menuState::dismiss,
-                                                    clearAction = {},
-                                                )
-                                            }
-                                        },
-                                    ),
-                            ) {
-                                AsyncImage(
-                                    model = folderSongs.firstOrNull()?.song?.thumbnailUrl,
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
+            if ((category == "Folders" || category == "Artists") && activeGroup == null) {
+                val isFolder = category == "Folders"
+                items(groups.chunked(3), key = { category + "_" + it.first() }) { row ->
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                        row.forEach { group ->
+                            val groupSongs = visibleSongs.filter { group in groupsBySongId[it.id].orEmpty() }
+                            val artwork =
+                                if (isFolder) {
+                                    null
+                                } else {
+                                    groupSongs
+                                        .firstNotNullOfOrNull { song ->
+                                            song.artists.firstOrNull { it.name == group }?.thumbnailUrl
+                                        }
+                                } ?: groupSongs.firstOrNull()?.song?.thumbnailUrl
+                            Box(Modifier.weight(1f)) {
+                                GridItem(
+                                    title = if (isFolder) group.substringAfterLast('/') else group,
+                                    subtitle = pluralStringResource(R.plurals.n_song, groupSongs.size, groupSongs.size),
+                                    thumbnailContent = {
+                                        AsyncImage(
+                                            model = artwork,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            placeholder = painterResource(R.drawable.music_note),
+                                            error = painterResource(R.drawable.music_note),
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .clip(
+                                                        if (isFolder) {
+                                                            RoundedCornerShape(ThumbnailCornerRadius)
+                                                        } else {
+                                                            CircleShape
+                                                        },
+                                                    ).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                                        )
+                                    },
+                                    fillMaxWidth = true,
                                     modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .aspectRatio(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                                )
-                                Text(
-                                    text = folder.substringAfterLast('/'),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 2,
+                                        Modifier.combinedClickable(
+                                            onClick = { selectedGroup = group },
+                                            onLongClick = {
+                                                menuState.show {
+                                                    SelectionSongMenu(
+                                                        songSelection = groupSongs,
+                                                        onDismiss = menuState::dismiss,
+                                                        clearAction = {},
+                                                    )
+                                                }
+                                            },
+                                        ),
                                 )
                             }
                         }
                         repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-            } else if (category == "Folders") {
-                item(key = "folder_back") {
-                    TextButton(onClick = { selectedGroup = null }) {
-                        Text("← " + activeGroup.orEmpty().substringAfterLast('/'))
-                    }
+            } else if (activeGroup != null) {
+                item(key = "group_back") {
+                    NavigationTitle(
+                        title = activeGroup.substringAfterLast('/'),
+                        thumbnail = {
+                            IconButton(onClick = { selectedGroup = null }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.arrow_back),
+                                    contentDescription = stringResource(R.string.back_button_desc),
+                                )
+                            }
+                        },
+                    )
                 }
             }
 
@@ -629,7 +637,7 @@ fun LocalSongScreen(
                 ) {
                     LocalSongEmptyState(query = query)
                 }
-            } else {
+            } else if (category == "All" || activeGroup != null) {
                 item(
                     key = "divider",
                     contentType = CONTENT_TYPE_HEADER,

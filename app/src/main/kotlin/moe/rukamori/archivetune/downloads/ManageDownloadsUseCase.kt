@@ -72,8 +72,10 @@ data class DownloadSectionUiModel(
 data class DownloadLibraryUiModel(
     val downloadedSections: List<DownloadSectionUiModel>,
     val progressSections: List<DownloadSectionUiModel>,
+    val failedSections: List<DownloadSectionUiModel> = emptyList(),
 ) {
-    val isEmpty: Boolean = downloadedSections.isEmpty() && progressSections.isEmpty()
+    val isEmpty: Boolean =
+        downloadedSections.isEmpty() && progressSections.isEmpty() && failedSections.isEmpty()
 }
 
 class ManageDownloadsUseCase
@@ -101,7 +103,11 @@ class ManageDownloadsUseCase
                     .mapTo(mutableSetOf()) { it.request.id }
             val activeIds =
                 snapshot.downloads.values
-                    .filter { it.isVisibleInProgress() }
+                    .filter { it.isVisibleInProgress() && it.state != Download.STATE_FAILED }
+                    .mapTo(mutableSetOf()) { it.request.id }
+            val failedIds =
+                snapshot.downloads.values
+                    .filter { it.state == Download.STATE_FAILED }
                     .mapTo(mutableSetOf()) { it.request.id }
 
             val albumSongIds =
@@ -184,9 +190,22 @@ class ManageDownloadsUseCase
                     }
                 }
 
+            // Every failed song is listed on its own, so it is clear which ones are missing.
+            val failedSections =
+                buildSongEntries(
+                    songIds = failedIds,
+                    songsById = songsById,
+                    downloads = snapshot.downloads,
+                    speeds = speeds,
+                    auditsBySongId = snapshot.auditsBySongId,
+                ).takeIf { it.isNotEmpty() }
+                    ?.let { listOf(DownloadSectionUiModel(DownloadMediaType.SONG, it)) }
+                    .orEmpty()
+
             return DownloadLibraryUiModel(
                 downloadedSections = downloadedSections,
                 progressSections = progressSections,
+                failedSections = failedSections,
             )
         }
 

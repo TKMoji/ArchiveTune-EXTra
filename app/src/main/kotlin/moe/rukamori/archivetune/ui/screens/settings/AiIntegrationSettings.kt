@@ -9,6 +9,12 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.constants.LanguageCodeToName
+import moe.rukamori.archivetune.constants.AutoTranslateExcludedLanguagesKey
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.clickable
+import moe.rukamori.archivetune.constants.DeeplFormalityKey
+import moe.rukamori.archivetune.constants.AutoTranslateLyricsKey
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
@@ -368,6 +374,42 @@ private fun AiIntegrationSettingsContent(
 
         PreferenceGroup(title = stringResource(R.string.ai_translation_settings)) {
             item {
+                val (autoTranslate, onAutoTranslateChange) =
+                    rememberPreference(AutoTranslateLyricsKey, defaultValue = false)
+                SwitchPreference(
+                    title = { Text(stringResource(R.string.auto_translate_lyrics)) },
+                    description = stringResource(R.string.auto_translate_lyrics_desc),
+                    icon = { Icon(painterResource(R.drawable.translate), null) },
+                    checked = autoTranslate,
+                    onCheckedChange = onAutoTranslateChange,
+                )
+            }
+
+            item {
+                ExcludedTranslationLanguagesPreference()
+            }
+
+            item(visible = model.provider == AiProvider.DEEPL) {
+                val (formality, onFormalityChange) = rememberPreference(DeeplFormalityKey, defaultValue = "default")
+                ListPreference(
+                    title = { Text(stringResource(R.string.deepl_formality)) },
+                    icon = { Icon(painterResource(R.drawable.translate), null) },
+                    selectedValue = formality,
+                    values = listOf("default", "more", "less"),
+                    valueText = { value ->
+                        stringResource(
+                            when (value) {
+                                "more" -> R.string.deepl_formality_more
+                                "less" -> R.string.deepl_formality_less
+                                else -> R.string.deepl_formality_default
+                            },
+                        )
+                    },
+                    onValueSelected = onFormalityChange,
+                )
+            }
+
+            item {
                 PreferenceEntry(
                     title = { Text(stringResource(R.string.ai_custom_prompt)) },
                     description =
@@ -383,6 +425,48 @@ private fun AiIntegrationSettingsContent(
         }
 
         AiRecommendationsAndMascotSection(availableModels = model.availableModels)
+    }
+}
+
+@Composable
+private fun ExcludedTranslationLanguagesPreference() {
+    val (excluded, onExcludedChange) =
+        rememberPreference(AutoTranslateExcludedLanguagesKey, defaultValue = emptySet())
+    var showDialog by remember { mutableStateOf(false) }
+
+    PreferenceEntry(
+        title = { Text(stringResource(R.string.auto_translate_excluded_languages)) },
+        description = excluded.mapNotNull { LanguageCodeToName[it] }.joinToString().ifBlank { null },
+        icon = { Icon(painterResource(R.drawable.translate), null) },
+        onClick = { showDialog = true },
+    )
+
+    if (showDialog) {
+        DefaultDialog(
+            onDismiss = { showDialog = false },
+            title = { Text(stringResource(R.string.auto_translate_excluded_languages)) },
+            buttons = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        ) {
+            LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                items(LanguageCodeToName.entries.toList(), key = { it.key }) { (code, name) ->
+                    val checked = code in excluded
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable { onExcludedChange(if (checked) excluded - code else excluded + code) },
+                    ) {
+                        Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(12.dp))
+                        Text(name)
+                    }
+                }
+            }
+        }
     }
 }
 

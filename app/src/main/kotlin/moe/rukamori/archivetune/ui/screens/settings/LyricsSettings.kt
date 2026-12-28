@@ -9,6 +9,10 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import moe.rukamori.archivetune.ui.component.ListPreference
+import moe.rukamori.archivetune.constants.QueueLyricsPreloadCountKey
+import moe.rukamori.archivetune.constants.AutoHideLyricsPlayerControlsKey
+import moe.rukamori.archivetune.constants.ShowLyricsPlayerControlsKey
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -481,6 +485,52 @@ fun LyricsSettings(
                     checked = lyricsScroll,
                     onCheckedChange = onLyricsScrollChange,
                 )
+            }
+
+            item {
+                val (showControls, onShowControlsChange) =
+                    rememberPreference(ShowLyricsPlayerControlsKey, defaultValue = true)
+                SwitchPreference(
+                    modifier = preferencePositions.modifierFor("show_lyrics_player_controls"),
+                    title = { Text(stringResource(R.string.show_lyrics_player_controls)) },
+                    icon = { Icon(painterResource(R.drawable.buttons), null) },
+                    checked = showControls,
+                    onCheckedChange = onShowControlsChange,
+                )
+            }
+
+            item {
+                val (autoHide, onAutoHideChange) =
+                    rememberPreference(AutoHideLyricsPlayerControlsKey, defaultValue = true)
+                SwitchPreference(
+                    modifier = preferencePositions.modifierFor("auto_hide_lyrics_player_controls"),
+                    title = { Text(stringResource(R.string.auto_hide_lyrics_player_controls)) },
+                    description = stringResource(R.string.auto_hide_lyrics_player_controls_description),
+                    icon = { Icon(painterResource(R.drawable.timer), null) },
+                    checked = autoHide,
+                    onCheckedChange = onAutoHideChange,
+                )
+            }
+
+            item {
+                val (preloadCount, onPreloadCountChange) =
+                    rememberPreference(QueueLyricsPreloadCountKey, defaultValue = 3)
+                Box(modifier = preferencePositions.modifierFor("preload_queue_lyrics")) {
+                    ListPreference(
+                        title = { Text(stringResource(R.string.preload_queue_lyrics)) },
+                        icon = { Icon(painterResource(R.drawable.cached), null) },
+                        selectedValue = preloadCount,
+                        values = listOf(0, 1, 3, 5, 10),
+                        valueText = { count ->
+                            if (count == 0) {
+                                stringResource(R.string.preload_songs_off)
+                            } else {
+                                stringResource(R.string.preload_songs_count, count)
+                            }
+                        },
+                        onValueSelected = onPreloadCountChange,
+                    )
+                }
             }
 
             item {

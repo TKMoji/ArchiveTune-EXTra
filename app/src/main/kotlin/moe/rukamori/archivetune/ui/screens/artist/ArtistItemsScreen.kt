@@ -7,8 +7,15 @@
 
 package moe.rukamori.archivetune.ui.screens.artist
 
-import moe.rukamori.archivetune.ui.component.downloadSelected
-import moe.rukamori.archivetune.ui.component.SelectionActionsMenu
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import moe.rukamori.archivetune.ui.component.SelectionActionButtons
+import moe.rukamori.archivetune.ui.component.SelectionCloseButton
+import moe.rukamori.archivetune.ui.component.SelectionPlaylistDialog
+import moe.rukamori.archivetune.ui.component.SelectionStartMenu
+import moe.rukamori.archivetune.ui.component.SelectionTitle
+import moe.rukamori.archivetune.ui.component.downloadSongs
+import moe.rukamori.archivetune.ui.component.loadSelectedSongs
 import moe.rukamori.archivetune.LocalDownloadUtil
 import moe.rukamori.archivetune.LocalDatabase
 import kotlinx.coroutines.launch
@@ -136,6 +143,7 @@ fun ArtistItemsScreen(
         selected.clear()
     }
     BackHandler(enabled = selecting, onBack = stopSelecting)
+    var playlistItems by remember { mutableStateOf<List<YTItem>?>(null) }
 
     if (itemsPage == null) {
         ShimmerHost(
@@ -374,42 +382,73 @@ fun ArtistItemsScreen(
         }
     }
 
+    val selectable = itemsPage?.items.orEmpty().filter { it !is ArtistItem }.distinctBy { it.id }
+    val chosenItems = { selectable.filter { it.id in selected } }
+    val showLoadFailures = { failed: Int ->
+        if (failed > 0) {
+            val message = selectionContext.getString(R.string.selection_load_failed, failed)
+            Toast.makeText(selectionContext, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    SelectionPlaylistDialog(
+        isVisible = playlistItems != null,
+        onGetSong = {
+            val loaded = loadSelectedSongs(selectionDatabase, playlistItems.orEmpty())
+            withContext(Dispatchers.Main) { showLoadFailures(loaded.failedItems) }
+            loaded.songs.map { it.id }
+        },
+        onDismiss = { playlistItems = null },
+        onAdded = stopSelecting,
+    )
+
     TopAppBar(
-        title = { Text(title) },
+        title = { if (selecting) SelectionTitle(selected.size) else Text(title) },
         navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain,
-            ) {
-                Icon(
-                    painterResource(R.drawable.arrow_back),
-                    contentDescription = null,
-                )
+            if (selecting) {
+                SelectionCloseButton(stopSelecting)
+            } else {
+                IconButton(
+                    onClick = navController::navigateUp,
+                    onLongClick = navController::backToMain,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.arrow_back),
+                        contentDescription = null,
+                    )
+                }
             }
         },
         actions = {
-            val loaded = itemsPage?.items.orEmpty().filter { it !is ArtistItem }.distinctBy { it.id }
-            SelectionActionsMenu(
-                selecting = selecting,
-                selectedCount = selected.size,
-                onStart = { selecting = true },
-                onSelectAll = {
-                    selected.clear()
-                    selected.addAll(loaded.map { it.id })
-                },
-                onDownload = {
-                    val chosen = loaded.filter { it.id in selected }
-                    stopSelecting()
-                    coroutineScope.launch {
-                        val failed = downloadSelected(selectionContext, selectionDatabase, selectionDownloads, chosen)
-                        val message = if (failed == 0) "Added to downloads" else "$failed item(s) could not be loaded"
-                        Toast.makeText(selectionContext, message, Toast.LENGTH_SHORT).show()
-                    }
-                },
-                onCancel = stopSelecting,
-            )
+            if (selecting) {
+                SelectionActionButtons(
+                    selectedCount = selected.size,
+                    totalCount = selectable.size,
+                    onSelectAll = {
+                        selected.clear()
+                        selected.addAll(selectable.map { it.id })
+                    },
+                    onDeselectAll = { selected.clear() },
+                    onDownload = {
+                        val chosen = chosenItems()
+                        stopSelecting()
+                        coroutineScope.launch {
+                            val loaded = loadSelectedSongs(selectionDatabase, chosen)
+                            downloadSongs(selectionContext, selectionDownloads, loaded.songs)
+                            if (loaded.failedItems == 0) {
+                                Toast.makeText(selectionContext, R.string.added_to_downloads, Toast.LENGTH_SHORT).show()
+                            } else {
+                                showLoadFailures(loaded.failedItems)
+                            }
+                        }
+                    },
+                    onAddToPlaylist = { playlistItems = chosenItems() },
+                )
+            } else {
+                SelectionStartMenu(onStart = { selecting = true })
+            }
             val songs = itemsPage?.items.orEmpty().filterIsInstance<SongItem>()
-            if (songs.isNotEmpty()) {
+            if (!selecting && songs.isNotEmpty()) {
                 IconButton(
                     onClick = {
                         playerConnection.playQueue(
