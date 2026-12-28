@@ -1,5 +1,6 @@
 package moe.rukamori.archivetune.updates
 
+import moe.rukamori.archivetune.utils.notificationSmallIcon
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -67,7 +68,7 @@ class GithubAutoUpdateWorker(
         val notification =
             NotificationCompat
                 .Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.small_icon)
+                .setSmallIcon(notificationSmallIcon)
                 .setContentTitle("ArchiveTune $version is ready")
                 .setContentText("Tap to install")
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)

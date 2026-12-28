@@ -2,7 +2,7 @@
 
 A personal fork of [ArchiveTune Extended](https://github.com/S1LOnik/ArchiveTune-Extended), made to suit my own preferences and add a few features I wanted.
 
-**Version 16.0.2**, currently based on ArchiveTune Extended 16.7.9.
+**Version 16.0.3**, currently based on ArchiveTune Extended 16.7.9.
 
 ## 🤖 AI disclaimer
 
@@ -25,15 +25,16 @@ There is currently no difference in features between the two, only the package n
 - **Disable device connections:** turn off Google Cast, Android Auto, Automotive and ArchiveTune Connect. Bluetooth keeps working.
 - **Stream error recovery:** save your account, then log out and back in from the player when a retry doesn’t help.
 - **Automatic DNS switching:** tries another DNS server when one fails.
+- **Restore notes:** after restoring a backup, see which settings are new or have moved, and what to check.
 
 For the full list of inherited features, see [ArchiveTune Extended](https://github.com/S1LOnik/ArchiveTune-Extended).
 
 ## 🛠️ Minor changes and fixes
 
-- **Playback:** fixes for crossfade and Automix repeating audio, and for “Now Playing” showing on other songs.
-- **Library:** pinned Library chip, long-press menu for recently played songs, a local files switch for My Top playlists, and fewer duplicate local albums.
-- **Settings:** previously search-only options are now visible, options that did nothing were removed from search, and a restart prompt appears where needed.
-- **Interface:** separate app icons, a reorganized About page, and a cleaner look for the screens added in EXTra.
+- **Playback:** fixes for crackling audio, for crossfade and Automix repeating or sounding rough, and for “Now Playing” showing on other songs.
+- **Library:** pinned Library chip, long-press menu for recently played songs, a local files switch for My Top playlists, fewer duplicate local albums, and no automatic scan the first time you open Local files.
+- **Settings:** previously search-only pages (including App icon) are now listed, search entries that led nowhere were removed, and a restart prompt appears where needed.
+- **Interface:** separate app and notification icons, a reorganized About page, and a cleaner look for the screens added in EXTra.
 - **Maintenance:** update checks point to this repository, sign-in loop and canvas background fixes, and diagnostics in Developer settings.
 
 ## 📥 Download

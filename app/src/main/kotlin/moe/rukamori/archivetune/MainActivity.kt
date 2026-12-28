@@ -9,6 +9,9 @@
 
 package moe.rukamori.archivetune
 
+import moe.rukamori.archivetune.ui.component.RestoreReportDialog
+import moe.rukamori.archivetune.backup.RestoreReportStore
+import moe.rukamori.archivetune.backup.RestoreReport
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -3217,6 +3220,29 @@ class MainActivity : ComponentActivity() {
 
                     pendingBackupRestoreUri?.let { uri ->
                         BackupRestoreFromIntentDialog(uri = uri)
+                    }
+
+                    // Shown once after the restart that follows restoring a backup.
+                    var restoreReport by remember { mutableStateOf<RestoreReport?>(null) }
+                    LaunchedEffect(Unit) {
+                        restoreReport =
+                            withContext(Dispatchers.IO) {
+                                RestoreReportStore.read(applicationContext)?.takeUnless { it.seen }
+                            }
+                    }
+                    restoreReport?.let { report ->
+                        val close = {
+                            restoreReport = null
+                            RestoreReportStore.write(applicationContext, report.copy(seen = true))
+                        }
+                        RestoreReportDialog(
+                            report = report,
+                            onDismiss = close,
+                            onOpen = { route ->
+                                close()
+                                navController.navigate(route)
+                            },
+                        )
                     }
 
                     LaunchedEffect(shouldShowSearchBar, openSearchImmediately) {

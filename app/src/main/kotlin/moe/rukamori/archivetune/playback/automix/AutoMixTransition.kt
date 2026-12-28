@@ -19,6 +19,8 @@ internal object AutoMixTransition {
     const val MAX_CUE_CORRECTION_MS = 160L
 
     private const val MAX_BLEND_MS = 18_000L
+    private const val MIN_TEMPO_RATE = 0.92
+    private const val MAX_TEMPO_RATE = 1.08
 
     fun matchingRate(current: AutoMixAnalysis, next: AutoMixAnalysis): Double? {
         if (listOf(current, next).any {
@@ -29,7 +31,8 @@ internal object AutoMixTransition {
         ) return null
         return listOf(1.0, 0.5, 2.0)
             .map { current.bpm / (next.bpm * it) }
-            .firstOrNull { it in 0.88..1.12 }
+            // Stretching a song by more than this is audible, so those pairs blend without it.
+            .firstOrNull { it in MIN_TEMPO_RATE..MAX_TEMPO_RATE }
     }
 
     fun beatBlend(

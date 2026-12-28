@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.screens.library
 
+import moe.rukamori.archivetune.constants.LocalSongsScannedOnceKey
 import moe.rukamori.archivetune.ui.component.NavigationTitle
 import moe.rukamori.archivetune.ui.component.GridItem
 import moe.rukamori.archivetune.ui.component.ChipsRow
@@ -212,8 +213,10 @@ fun LocalSongScreen(
         )
     }
 
+    // The first scan waits for the user to ask for it. After that the list refreshes on open.
+    var scannedOnce by rememberPreference(LocalSongsScannedOnceKey, false)
     LaunchedEffect(viewModel, hasStoragePermission) {
-        if (hasStoragePermission) {
+        if (hasStoragePermission && (scannedOnce || viewModel.hasScannedSongs())) {
             viewModel.scanDevice(scanConfig)
         }
     }
@@ -223,6 +226,10 @@ fun LocalSongScreen(
             contract = ActivityResultContracts.RequestPermission(),
         ) { granted ->
             hasStoragePermission = granted
+            if (granted) {
+                scannedOnce = true
+                viewModel.scanDevice(scanConfig)
+            }
         }
 
     val includedFolderPickerLauncher =
@@ -358,6 +365,7 @@ fun LocalSongScreen(
             onDismiss = { showScanSheet = false },
             onPrimaryAction = {
                 if (hasStoragePermission) {
+                    scannedOnce = true
                     viewModel.scanDevice(scanConfig)
                 } else {
                     permissionLauncher.launch(storagePermission)

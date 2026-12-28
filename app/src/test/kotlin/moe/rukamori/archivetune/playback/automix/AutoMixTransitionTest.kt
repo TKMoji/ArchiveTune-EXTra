@@ -81,12 +81,12 @@ class AutoMixTransitionTest {
             current.copy(bpm = outgoing),
             next.copy(bpm = incoming),
         )
-        assertEquals(0.88, match(88.0, 100.0)!!, 1e-9)
-        assertEquals(1.12, match(112.0, 100.0)!!, 1e-9)
+        assertEquals(0.92, match(92.0, 100.0)!!, 1e-9)
+        assertEquals(1.08, match(108.0, 100.0)!!, 1e-9)
         assertEquals(1.0, match(120.0, 60.0)!!, 1e-9)
         assertEquals(1.0, match(90.0, 180.0)!!, 1e-9)
-        assertNull(match(87.9, 100.0))
-        assertNull(match(112.1, 100.0))
+        assertNull(match(91.9, 100.0))
+        assertNull(match(108.1, 100.0))
         assertNull(match(Double.NaN, 100.0))
         assertNull(AutoMixTransition.matchingRate(current.copy(beatConfidence = 0.44), next))
     }

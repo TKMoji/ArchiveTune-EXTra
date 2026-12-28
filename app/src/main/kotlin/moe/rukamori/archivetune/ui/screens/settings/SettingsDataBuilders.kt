@@ -491,6 +491,16 @@ fun buildSettingsGroups(
                     ),
                 ),
         )
+    val appIcon =
+        SettingsItem(
+            key = "app_icon",
+            icon = painterResource(R.drawable.app_icon_small),
+            title = stringResource(R.string.app_icon),
+            subtitle = stringResource(R.string.app_icon_description),
+            accentColor = SettingsIconPalette.Appearance,
+            keywords = listOf("app icon", "icon", "launcher", "logo", "fire", "water"),
+            onClick = { navController.navigate("settings/appearance/icon") },
+        )
     val modifiedSettings =
         SettingsItem(
             key = "modified_settings",
@@ -617,7 +627,6 @@ fun buildSettingsGroups(
             accentColor = SettingsIconPalette.Aod,
             keywords = listOf("aod", "always on display", "always-on display", "lockscreen", "screensaver", "idle screen", "ambient display"),
             onClick = { navController.navigate("settings/appearance/aod_customized") },
-            hidden = true,
             children = listOf(
                 SettingsChild("Show thumbnail", "aod_customize_show_thumbnail", listOf("aod thumbnail", "always on display artwork", "aod cover", "aod show thumbnail")) { SearchResultSwitch(AodShowThumbnailKey, true) },
                 SettingsChild("Show artist", "aod_customize_show_artist", listOf("aod artist", "always on display artist", "aod show artist")) { SearchResultSwitch(AodShowArtistKey, true) },
@@ -647,7 +656,6 @@ fun buildSettingsGroups(
             accentColor = SettingsIconPalette.NavigationBar,
             keywords = listOf("navigation bar", "nav bar", "bottom bar", "tab bar", "navbar", "нижняя панель", "навбар", "панель навигации", "навигация"),
             onClick = { navController.navigate("settings/appearance/navigation_bar") },
-            hidden = true,
             children = listOf(
                 SettingsChild(context.getString(R.string.navigation_bar_compact_behavior), "navigation_bar_compact_behavior_preview", listOf("compact behavior", "compact bar", "collapse bar", "adaptive bar", "компактный режим", "свёрнутая панель", "сворачивание панели", "поведение панели")),
                 SettingsChild("Frosted navigation bar", "navigation_bar_frosted_blur", listOf("frosted nav", "frosted navigation", "frosted blur", "матовая панель", "навбар", "нижняя панель")) { SearchResultSwitch(NavigationBarFrostedBlurKey, false) },
@@ -759,11 +767,6 @@ fun buildSettingsGroups(
                 SettingsChild("Seek seconds add-up", "seek_seconds", listOf("seek", "skip", "forward", "rewind", "seconds")) { SearchResultSwitch(SeekExtraSeconds, false) },
                 SettingsChild("Pause on device mute", "pause_mute", listOf("mute", "pause mute", "headphone", "silence detect")) { SearchResultSwitch(PauseOnDeviceMuteKey, false) },
                 SettingsChild("Device mute recovery volume", "device_mute_recovery_volume", listOf("recovery volume", "mute recovery", "volume restore")),
-                SettingsChild("ArchiveTune Canvas", "archive_tune_canvas", listOf("canvas", "animated artwork", "motion artwork", "live artwork")) { SearchResultSwitch(ArchiveTuneCanvasKey, true) },
-                SettingsChild("Spotify Canvas", "spotify_canvas", listOf("spotify", "canvas", "spotify canvas", "looping video", "music video", "video artwork")) { SearchResultSwitch(SpotifyCanvasKey, false) },
-                SettingsChild("Animate static album art", "procedural_artwork", listOf("animate album art", "fluid artwork", "kawarp", "square tunnel", "procedural artwork", "artwork motion", "wave distortion")) { SearchResultSwitch(ProceduralArtworkEnabledKey, false) },
-                SettingsChild("Motion style", "procedural_artwork_style", listOf("motion style", "kawarp", "square tunnel", "corridor", "fluid wave")),
-                SettingsChild("Audio-reactive animation", "canvas_audio_reactive", listOf("audio reactive", "bass", "beats", "music reactive", "experimental")) { SearchResultSwitch(CanvasAudioReactiveKey, false) },
                 SettingsChild("Persistent queue", "persistent_queue", listOf("queue", "persistent", "save queue", "resume")) { SearchResultSwitch(PersistentQueueKey, true) },
                 SettingsChild("Permanent shuffle", "permanent_shuffle", listOf("shuffle", "random", "permanent")) { SearchResultSwitch(PermanentShuffleKey, false) },
                 SettingsChild("Auto skip on error", "auto_skip_error", listOf("skip", "error", "auto skip", "failed")) { SearchResultSwitch(AutoSkipNextOnErrorKey, false) },
@@ -875,6 +878,7 @@ fun buildSettingsGroups(
             keywords = listOf("lyrics", "lyric", "subtitle", "text", "sing along", "lrc", "translation", "romanize", "karaoke", "tempo sync", "audio align"),
             onClick = { navController.navigate("settings/lyrics") },
             children = listOf(
+                SettingsChild("Clear lyrics cache", "clear_lyrics_cache", listOf("clear lyrics cache", "delete lyrics cache", "wipe lyrics cache")),
                 SettingsChild("Lyrics provider", "lyrics_provider", listOf("lyrics provider", "source", "lrclib", "kugou", "netease", "musixmatch", "betterlyrics", "portato", "youlyplus", "unison")),
 
                 SettingsChild("Translate lyrics", "translate_lyrics", listOf("translate", "translation", "lyrics translation")) { SearchResultSwitch(AutoTranslateLyricsKey, false) },
@@ -968,7 +972,6 @@ fun buildSettingsGroups(
             accentColor = SettingsIconPalette.Content,
             keywords = listOf("recommendations", "mix", "9 of 30", "9 of 60", "9 из 30", "9 из 60", "smart mix", "blend", "spotify", "youtube", "content", "language", "locale", "country", "region", "explicit", "age restricted", "video", "quick picks", "рекомендации", "миксы"),
             onClick = { navController.navigate("settings/content") },
-            hidden = true,
             children = listOf(
                 SettingsChild("Content language", "content_language", listOf("language", "content language", "locale", "country")),
                 SettingsChild("Content country", "content_country", listOf("country", "region", "content country")),
@@ -991,7 +994,6 @@ fun buildSettingsGroups(
             keywords = listOf("language pack", "translation", "translate", "localization", "i18n"),
             onClick = { navController.navigate("settings/language_packs") },
 
-            hidden = true,
         )
     val behavior =
         SettingsItem(
@@ -1011,7 +1013,6 @@ fun buildSettingsGroups(
                 SettingsChild("Disable screenshot", "disable_screenshot", listOf("screenshot", "screen capture", "privacy", "no screenshot")) { SearchResultSwitch(DisableScreenshotKey, false) },
                 SettingsChild("Show tags in library", "show_tags_in_library", listOf("tags", "library tags", "show tags")) { SearchResultSwitch(ShowTagsInLibraryKey, true) },
                 SettingsChild("Force high refresh rate", "force_high_refresh_rate", listOf("refresh rate", "high refresh", "120hz", "90hz", "smooth")) { SearchResultSwitch(ForceHighRefreshRateKey, false) },
-                SettingsChild("Open supported links by default", "open_supported_links", listOf("open links", "supported links", "default links", "deep link", "default browser app")),
             ),
         )
     val androidAuto =
@@ -1223,7 +1224,6 @@ fun buildSettingsGroups(
             keywords = listOf("internet", "proxy", "vpn", "network", "wifi", "connection", "traffic", "tor", "dns", "dns over https", "region", "country", "spoof", "geobypass", "geo bypass"),
             onClick = { navController.navigate("settings/internet") },
             children = listOf(
-                SettingsChild("YouTube Music region", "yt_music_region", listOf("region", "country", "gl", "geo", "location", "spoof", "youtube region", "youtube music country", "geobypass", "geo bypass")),
                 SettingsChild("Proxy", "proxy_settings", listOf("proxy", "http proxy", "socks", "vpn")) { SearchResultSwitch(ProxyEnabledKey, false) },
                 SettingsChild("Proxy host", "proxy_host", listOf("proxy host", "proxy address", "proxy server")),
                 SettingsChild("Proxy port", "proxy_port", listOf("proxy port", "port", "proxy port number")),
@@ -1247,7 +1247,6 @@ fun buildSettingsGroups(
             keywords = listOf("po token", "potoken", "botguard", "youtube token", "playability"),
             onClick = { navController.navigate(PO_TOKEN_ROUTE) },
 
-            hidden = true,
             children = listOf(
                 SettingsChild("Web Client PO Token", "web_client_po_token", listOf("po token", "potoken", "web client po token", "botguard", "playability", "youtube token")),
             ),
@@ -1268,15 +1267,10 @@ fun buildSettingsGroups(
                 SettingsChild("Clear song cache", "clear_song_cache", listOf("clear song cache", "delete song cache", "wipe song cache")),
                 SettingsChild("Image cache size", "image_cache_size", listOf("image cache", "thumbnail cache", "artwork cache")),
                 SettingsChild("Clear image cache", "clear_image_cache", listOf("clear image cache", "delete image cache", "wipe image cache")),
-                SettingsChild("Canvas cache", "canvas_cache", listOf("canvas cache", "motion artwork cache", "animated artwork storage")),
-                SettingsChild("Clear canvas cache", "clear_canvas_cache", listOf("clear canvas cache", "delete canvas cache", "wipe canvas cache")),
                 SettingsChild("Storage folder", "storage_folder", listOf("storage path", "storage location", "storage directory")),
-                SettingsChild("Download location", "download_location", listOf("download path", "location", "folder", "directory", "save to")),
                 SettingsChild("Smart trimmer", "smart_trimmer", listOf("smart trimmer", "trim cache", "auto clean cache")) { SearchResultSwitch(SmartTrimmerKey, false) },
                 SettingsChild("Max song cache size", "max_song_cache_size", listOf("max song cache", "song cache size", "cache limit", "cache size")),
                 SettingsChild("Max image cache size", "max_image_cache_size", listOf("max image cache", "image cache size", "thumbnail cache size")),
-                SettingsChild("Max canvas cache size", "max_cache_size", listOf("max canvas cache", "canvas cache size", "motion artwork cache size")),
-                SettingsChild("Clear lyrics cache", "clear_lyrics_cache", listOf("clear lyrics cache", "delete lyrics cache", "wipe lyrics cache")),
                 SettingsChild("Choose folder", "storage_folder_pick", listOf("choose folder", "pick folder", "storage folder", "select directory")),
                 SettingsChild("Storage used", "size_used", listOf("storage used", "space used", "size used", "disk usage")),
             ),
@@ -1320,12 +1314,11 @@ fun buildSettingsGroups(
                 SettingsChild("Import CSV", "import_csv", listOf("import csv", "csv", "playlist csv")),
                 SettingsChild("Enable scheduled backup", "scheduled_backup_enabled", listOf("enable scheduled backup", "auto backup", "automatic backup", "periodic backup")),
                 SettingsChild("Overwrite existing backup", "scheduled_backup_overwrite", listOf("overwrite backup", "replace backup", "overwrite existing")),
-                SettingsChild("Enable cloud sync", "google_drive_sync_enabled", listOf("cloud sync", "google drive", "drive sync", "enable cloud sync", "gdrive", "backup to drive")),
-                SettingsChild("Drive folder", "google_drive_sync_remote_folder", listOf("drive folder", "google drive folder", "remote folder", "cloud folder")),
-                SettingsChild("Clear Drive folder", "google_drive_sync_clear_folder", listOf("clear drive folder", "empty drive folder", "delete drive backups")),
-                SettingsChild("Overwrite existing Drive backup", "google_drive_sync_overwrite", listOf("overwrite drive backup", "replace drive backup", "drive overwrite")),
-                SettingsChild("Drive sync frequency", "google_drive_sync_frequency", listOf("drive sync frequency", "cloud sync frequency", "sync interval", "sync schedule")),
-                SettingsChild("Sync now", "google_drive_sync_run_now", listOf("sync now", "run sync", "backup now", "upload now")),
+                SettingsChild("Google Drive account", "google_drive_account", listOf("google drive", "cloud backup", "drive account", "cloud sync")),
+                SettingsChild("Drive backup frequency", "google_drive_sync_frequency", listOf("drive sync frequency", "cloud sync frequency", "sync interval", "sync schedule")),
+                SettingsChild("Drive backup over Wi-Fi only", "google_drive_wifi_only", listOf("drive wifi", "wifi only backup", "mobile data backup")),
+                SettingsChild("Back up to Drive now", "google_drive_sync_run_now", listOf("sync now", "run sync", "backup now", "upload now")),
+                SettingsChild("Restore from Drive", "google_drive_restore", listOf("drive restore", "cloud restore", "download backup")),
             ),
         )
     val developerOptions =
@@ -1340,11 +1333,6 @@ fun buildSettingsGroups(
             hidden = true,
             children = listOf(
                 SettingsChild("Logcat", "logcat", listOf("logcat", "log", "debug log")),
-                SettingsChild("Changelog", "changelog", listOf("changelog", "changes", "release notes", "what's new")),
-                SettingsChild("Update channel", "update_channel", listOf("update channel", "canary", "stable", "beta")),
-                SettingsChild("Enable update notification", "enable_update_notification", listOf("update notification", "notify update", "update alert")),
-                SettingsChild("YTM sync", "ytm_sync", listOf("ytm sync", "youtube music sync", "sync library")),
-                SettingsChild("Force sync on account switch", "force_sync_account_switch", listOf("force sync", "account switch sync", "sync on switch")),
                 SettingsChild("Show nerd stats", "show_nerd_stats", listOf("nerd stats", "show nerd stats", "debug stats", "playback stats", "technical info")),
                 SettingsChild("Display codec on player", "display_codec_on_player", listOf("display codec", "show codec", "codec on player", "bitrate on player")),
                 SettingsChild("Show Discord debug UI", "show_discord_debug_ui", listOf("discord debug", "show debug ui", "discord debug ui")),
@@ -1466,6 +1454,16 @@ fun buildSettingsGroups(
             accentColor = SettingsIconPalette.Appearance,
             keywords = listOf("canvas", "animated artwork", "spotify canvas", "motion artwork", "background", "artwork"),
             onClick = { navController.navigate("settings/canvas") },
+            children = listOf(
+                SettingsChild("ArchiveTune Canvas", "archive_tune_canvas", listOf("canvas", "animated artwork", "motion artwork", "live artwork")) { SearchResultSwitch(ArchiveTuneCanvasKey, true) },
+                SettingsChild("Spotify Canvas", "spotify_canvas", listOf("spotify", "canvas", "spotify canvas", "looping video", "music video", "video artwork")) { SearchResultSwitch(SpotifyCanvasKey, false) },
+                SettingsChild("Animate static album art", "procedural_artwork", listOf("animate album art", "fluid artwork", "kawarp", "square tunnel", "procedural artwork", "artwork motion", "wave distortion")) { SearchResultSwitch(ProceduralArtworkEnabledKey, false) },
+                SettingsChild("Motion style", "procedural_artwork_style", listOf("motion style", "kawarp", "square tunnel", "corridor", "fluid wave")),
+                SettingsChild("Audio-reactive animation", "canvas_audio_reactive", listOf("audio reactive", "bass", "beats", "music reactive", "experimental")) { SearchResultSwitch(CanvasAudioReactiveKey, false) },
+                SettingsChild("Canvas cache", "canvas_cache", listOf("canvas cache", "motion artwork cache", "animated artwork storage")),
+                SettingsChild("Clear canvas cache", "clear_canvas_cache", listOf("clear canvas cache", "delete canvas cache", "wipe canvas cache")),
+                SettingsChild("Max canvas cache size", "max_cache_size", listOf("max canvas cache", "canvas cache size", "motion artwork cache size")),
+            ),
         )
     val musicTogether =
         SettingsItem(
@@ -1546,6 +1544,7 @@ fun buildSettingsGroups(
             items =
                 listOf(
                     appearanceStudio,
+                    appIcon,
                     appearanceExtras,
                     canvasItem,
                     mascot,

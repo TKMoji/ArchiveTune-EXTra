@@ -32,8 +32,6 @@ class AutoMixFilterProcessor : BaseAudioProcessor() {
         }
     }
 
-    private val handleLock = Any()
-
     @Volatile
     private var targetLowPassHz = OPEN_HZ
 
@@ -43,26 +41,17 @@ class AutoMixFilterProcessor : BaseAudioProcessor() {
     private var channelCount = 0
     private var sampleRate = 0
     private var isFloat = false
-    @Volatile
-    private var nativeHandle = 0L
 
-    private var shortScratch = ShortArray(0)
-    private var floatScratch = FloatArray(0)
+    // Only touched on the audio thread.
+    private var filter: TransitionFilter? = null
+    private var frameScratch = FloatArray(0)
 
     fun setCutoffs(
         lowPassHz: Double,
         highPassHz: Double,
     ) {
-        val low = lowPassHz.toFloat().coerceIn(MIN_HZ, OPEN_HZ)
-        val high = highPassHz.toFloat().coerceIn(OFF_HZ, MAX_HIGH_PASS_HZ)
-        synchronized(handleLock) {
-            targetLowPassHz = low
-            targetHighPassHz = high
-            val h = nativeHandle
-            if (h != 0L) {
-                nativeSetFilterCutoffs(h, low, high)
-            }
-        }
+        targetLowPassHz = lowPassHz.toFloat().coerceIn(MIN_HZ, OPEN_HZ)
+        targetHighPassHz = highPassHz.toFloat().coerceIn(OFF_HZ, MAX_HIGH_PASS_HZ)
     }
 
     fun open() = setCutoffs(OPEN_HZ.toDouble(), OFF_HZ.toDouble())
@@ -82,41 +71,26 @@ class AutoMixFilterProcessor : BaseAudioProcessor() {
             )
             return AudioProcessor.AudioFormat.NOT_SET
         }
-        synchronized(handleLock) {
-            releaseNativeLocked()
-            channelCount = inputAudioFormat.channelCount
-            sampleRate = inputAudioFormat.sampleRate
-            isFloat = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
-            val h = if (nativeAvailable) {
-                nativeCreateFilter(channelCount, sampleRate)
-            } else {
-                0L
-            }
-            nativeHandle = h
-            if (h != 0L) {
-                nativeSetFilterCutoffs(h, targetLowPassHz, targetHighPassHz)
-            }
-        }
+        channelCount = inputAudioFormat.channelCount
+        sampleRate = inputAudioFormat.sampleRate
+        isFloat = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
+        filter = null
         return inputAudioFormat
     }
 
     override fun onFlush() {
-        synchronized(handleLock) {
-            val h = nativeHandle
-            if (h != 0L) {
-                nativeFlushFilter(h)
-            }
+        filter?.let {
+            it.targetLowHz = targetLowPassHz
+            it.targetHighHz = targetHighPassHz
+            it.reset()
         }
     }
 
     override fun onReset() {
-        synchronized(handleLock) {
-            targetLowPassHz = OPEN_HZ
-            targetHighPassHz = OFF_HZ
-            releaseNativeLocked()
-            shortScratch = ShortArray(0)
-            floatScratch = FloatArray(0)
-        }
+        targetLowPassHz = OPEN_HZ
+        targetHighPassHz = OFF_HZ
+        filter = null
+        frameScratch = FloatArray(0)
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -127,86 +101,39 @@ class AutoMixFilterProcessor : BaseAudioProcessor() {
         if (frameCount == 0) return
         val outputBuffer = replaceOutputBuffer(frameCount * bytesPerFrame)
 
-        synchronized(handleLock) {
-            val h = nativeHandle
-            if (h == 0L || nativeIsFilterParked(h)) {
-                outputBuffer.put(inputBuffer)
-                finish(outputBuffer)
-                return
+        val active =
+            filter ?: TransitionFilter(channelCount, sampleRate).also {
+                filter = it
+                frameScratch = FloatArray(channelCount)
             }
-
-            inputBuffer.order(ByteOrder.nativeOrder())
-            outputBuffer.order(ByteOrder.nativeOrder())
-
-            val sampleCount = frameCount * channelCount
-            if (isFloat) {
-                if (floatScratch.size < sampleCount) {
-                    floatScratch = FloatArray(sampleCount)
-                }
-                inputBuffer.asFloatBuffer().get(floatScratch, 0, sampleCount)
-                inputBuffer.position(inputBuffer.position() + sampleCount * FLOAT_BYTES)
-                nativeProcessFilterFloat(h, floatScratch, sampleCount)
-                outputBuffer.asFloatBuffer().put(floatScratch, 0, sampleCount)
-                outputBuffer.position(sampleCount * FLOAT_BYTES)
-            } else {
-                if (shortScratch.size < sampleCount) {
-                    shortScratch = ShortArray(sampleCount)
-                }
-                inputBuffer.asShortBuffer().get(shortScratch, 0, sampleCount)
-                inputBuffer.position(inputBuffer.position() + sampleCount * SHORT_BYTES)
-                nativeProcessFilterShort(h, shortScratch, sampleCount)
-                outputBuffer.asShortBuffer().put(shortScratch, 0, sampleCount)
-                outputBuffer.position(sampleCount * SHORT_BYTES)
-            }
-
+        active.targetLowHz = targetLowPassHz
+        active.targetHighHz = targetHighPassHz
+        if (active.isIdle) {
+            outputBuffer.put(inputBuffer)
             finish(outputBuffer)
+            return
         }
-    }
 
-    private fun releaseNativeLocked() {
-        val h = nativeHandle
-        nativeHandle = 0L
-        if (h != 0L) {
-            nativeReleaseFilter(h)
+        inputBuffer.order(ByteOrder.nativeOrder())
+        outputBuffer.order(ByteOrder.nativeOrder())
+        repeat(frameCount) {
+            for (channel in 0 until channelCount) {
+                frameScratch[channel] = if (isFloat) inputBuffer.float else inputBuffer.short / 32768f
+            }
+            active.process(frameScratch)
+            for (channel in 0 until channelCount) {
+                if (isFloat) {
+                    outputBuffer.putFloat(frameScratch[channel])
+                } else {
+                    outputBuffer.putShort((frameScratch[channel] * 32768f).toInt().coerceIn(-32768, 32767).toShort())
+                }
+            }
         }
+        finish(outputBuffer)
     }
-
-    private external fun nativeCreateFilter(
-        channels: Int,
-        sampleRate: Int,
-    ): Long
-
-    private external fun nativeSetFilterCutoffs(
-        handle: Long,
-        lowPassHz: Float,
-        highPassHz: Float,
-    )
-
-    private external fun nativeFlushFilter(handle: Long)
-
-    private external fun nativeIsFilterParked(handle: Long): Boolean
-
-    private external fun nativeProcessFilterShort(
-        handle: Long,
-        samples: ShortArray,
-        count: Int,
-    ): Boolean
-
-    private external fun nativeProcessFilterFloat(
-        handle: Long,
-        samples: FloatArray,
-        count: Int,
-    ): Boolean
-
-    private external fun nativeReleaseFilter(handle: Long)
 
     companion object {
         private const val TAG = "AutoMixFilter"
-
-        private val nativeAvailable: Boolean =
-            runCatching {
-                System.loadLibrary("archivetune_automix")
-            }.isSuccess
 
         const val OPEN_HZ = 20_000f
         const val OFF_HZ = 10f

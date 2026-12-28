@@ -165,7 +165,10 @@ object SettingsRepackTaxonomy {
                 rootVisibleKeys =
                     listOf(
                         "appearance_studio",
+                        "app_icon",
                         "appearance_extras",
+                        "navigation_bar",
+                        "aod",
                         "canvas",
                         "mascot",
                     ),
@@ -173,6 +176,7 @@ object SettingsRepackTaxonomy {
                     listOf(
                         "appearance_studio",
                         "appearance",
+                        "app_icon",
                         "appearance_extras",
                         "aod",
                         "navigation_bar",

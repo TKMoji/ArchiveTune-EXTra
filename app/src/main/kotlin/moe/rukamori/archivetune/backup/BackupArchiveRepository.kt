@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.backup
 
+import moe.rukamori.archivetune.BuildConfig
 import android.content.Context
 import android.net.Uri
 import androidx.datastore.preferences.core.Preferences
@@ -164,6 +165,7 @@ class BackupArchiveRepository
             serializer.setOutput(outputStream, Charsets.UTF_8.name())
             serializer.startDocument(Charsets.UTF_8.name(), true)
             serializer.startTag(null, "ArchiveTuneBackup")
+            serializer.attribute(null, "appVersionCode", BuildConfig.VERSION_CODE.toString())
             serializer.startTag(null, "Settings")
 
             preferences.forEach { (key, value) ->

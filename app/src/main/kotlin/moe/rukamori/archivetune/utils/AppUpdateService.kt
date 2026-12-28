@@ -120,7 +120,7 @@ class AppUpdateService : Service() {
     private fun baseBuilder(): NotificationCompat.Builder =
         NotificationCompat
             .Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.small_icon)
+            .setSmallIcon(notificationSmallIcon)
             .setOnlyAlertOnce(true)
 
     private fun startInForegroundProgress(version: String, indeterminate: Boolean, percent: Int) {

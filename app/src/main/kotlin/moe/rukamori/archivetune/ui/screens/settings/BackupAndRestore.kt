@@ -9,6 +9,11 @@
 
 package moe.rukamori.archivetune.ui.screens.settings
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import moe.rukamori.archivetune.ui.component.RestoreReportDialog
+import moe.rukamori.archivetune.backup.RestoreReportStore
+import moe.rukamori.archivetune.backup.RestoreReport
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -312,7 +317,32 @@ fun BackupAndRestore(
                 },
             )
 
+            var restoreReport by remember { mutableStateOf<RestoreReport?>(null) }
+            var showRestoreReport by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(Unit) { restoreReport = withContext(Dispatchers.IO) { RestoreReportStore.read(context) } }
+            restoreReport?.takeIf { showRestoreReport }?.let { report ->
+                RestoreReportDialog(
+                    report = report,
+                    onDismiss = { showRestoreReport = false },
+                    onOpen = { route ->
+                        showRestoreReport = false
+                        navController.navigate(route)
+                    },
+                )
+            }
+
             PreferenceGroup(title = stringResource(R.string.internal_service)) {
+                if (restoreReport != null) {
+                    item {
+                        PreferenceEntry(
+                            title = { Text(stringResource(R.string.restore_report_reopen)) },
+                            description = stringResource(R.string.restore_report_reopen_desc),
+                            icon = { Icon(painterResource(R.drawable.restore), null) },
+                            onClick = { showRestoreReport = true },
+                        )
+                    }
+                }
+
                 item {
                     PreferenceEntry(
                         title = { Text(stringResource(R.string.action_backup)) },

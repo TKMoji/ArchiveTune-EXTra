@@ -9,6 +9,8 @@
 
 package moe.rukamori.archivetune.playback
 
+import moe.rukamori.archivetune.utils.notificationSmallIcon
+import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider
 import moe.rukamori.archivetune.utils.RotatingDns
 import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
 import android.app.ActivityManager
@@ -708,6 +710,7 @@ class MusicService :
     private var crossfadeBaseVolume = 1f
     private var crossfadeIncomingBaseVolume = 1f
     private var crossfadeProgress = 0f
+    private var crossfadeIncomingCueMs = 0L
     private var crossfadeHandoffProgress = 0f
     private var crossfadePlaybackRequested = false
     private var crossfadeSuppressedMediaId: String? = null
@@ -963,6 +966,40 @@ class MusicService :
             }
         }
 
+    private val recentUnderrunsMs = ArrayDeque<Long>()
+    private var lastAudioRestartMs = 0L
+    private val audioUnderrunListener =
+        object : AnalyticsListener {
+            override fun onAudioUnderrun(
+                eventTime: AnalyticsListener.EventTime,
+                bufferSize: Int,
+                bufferSizeMs: Long,
+                elapsedSinceLastFeedMs: Long,
+            ) {
+                restartAudioOutputIfStarving()
+            }
+        }
+
+    /**
+     * Repeated underruns are heard as crackling that can carry on for a long time. Seeking to
+     * the current position flushes the audio output and opens a fresh one, which is what
+     * force-stopping the app used to do.
+     */
+    private fun restartAudioOutputIfStarving() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        recentUnderrunsMs.addLast(now)
+        while (recentUnderrunsMs.first() < now - AUDIO_UNDERRUN_WINDOW_MS) recentUnderrunsMs.removeFirst()
+        Timber.tag(TAG).w("Audio underrun (%d recently)", recentUnderrunsMs.size)
+        if (recentUnderrunsMs.size < AUDIO_UNDERRUN_LIMIT) return
+        if (now - lastAudioRestartMs < AUDIO_RESTART_COOLDOWN_MS) return
+        if (isCrossfading || crossfadeHandoffInProgress) return
+        if (!localPlayer.isPlaying || !localPlayer.isCurrentMediaItemSeekable) return
+        lastAudioRestartMs = now
+        recentUnderrunsMs.clear()
+        Timber.tag(TAG).w("Restarting audio output after repeated underruns")
+        localPlayer.seekTo(localPlayer.currentPosition)
+    }
+
     private var lastDiscordUpdateTime = 0L
 
     private var scrobbleManager: moe.rukamori.archivetune.utils.ScrobbleManager? = null
@@ -1071,7 +1108,7 @@ class MusicService :
         val notification =
             NotificationCompat
                 .Builder(this, TOGETHER_NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(R.drawable.small_icon)
+                .setSmallIcon(notificationSmallIcon)
                 .setContentTitle(getString(R.string.music_together))
                 .setContentText(contentText)
                 .setContentIntent(contentIntent)
@@ -1099,7 +1136,7 @@ class MusicService :
         val notification =
             NotificationCompat
                 .Builder(this, TOGETHER_NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(R.drawable.small_icon)
+                .setSmallIcon(notificationSmallIcon)
                 .setContentTitle(getString(R.string.music_together))
                 .setContentText(getString(R.string.together_room_closed_inactivity_notification))
                 .setContentIntent(contentIntent)
@@ -1298,6 +1335,7 @@ class MusicService :
                 .apply {
                     addAnalyticsListener(PlaybackStatsListener(false, this@MusicService))
                     addListener(audioEffectPlayerListener)
+                    addAnalyticsListener(audioUnderrunListener)
                     setOffloadEnabled(false)
                 }
         castPlaybackRepository = CastPlaybackRepositoryLocator.get(this)
@@ -1414,7 +1452,7 @@ class MusicService :
         setMediaNotificationProvider(
             ArchiveTuneMediaNotificationProvider(
                 context = this,
-                smallIconResId = R.drawable.small_icon,
+                smallIconResId = notificationSmallIcon,
             ),
         )
         addSession(mediaSession)
@@ -2883,8 +2921,16 @@ class MusicService :
             style == AutoMixStyle.DJ_BLEND -> AutoMixNativeDsp.sCurveGains(progress)
             else -> AutoMixNativeDsp.equalPowerGains(progress)
         }
-        outgoingPlayer.volume = (outgoingBaseVolume * outgoingGain).coerceIn(0f, maxSafeGainFactor)
-        incomingPlayer.volume = (incomingBaseVolume * incomingGain).coerceIn(0f, maxSafeGainFactor)
+        // Two loud songs at equal power can add up past full scale and crackle, so dip about
+        // 1 dB in the middle of the overlap.
+        val headroom =
+            if (sameSource || style == AutoMixStyle.DJ_BLEND) {
+                1f
+            } else {
+                1f - CROSSFADE_HEADROOM_DIP * kotlin.math.sin(progress.coerceIn(0f, 1f) * Math.PI.toFloat())
+            }
+        outgoingPlayer.volume = (outgoingBaseVolume * outgoingGain * headroom).coerceIn(0f, maxSafeGainFactor)
+        incomingPlayer.volume = (incomingBaseVolume * incomingGain * headroom).coerceIn(0f, maxSafeGainFactor)
     }
 
     private fun pauseFromSleepTimer() {
@@ -3318,6 +3364,8 @@ class MusicService :
             .apply {
                 addListener(secondaryCrossfadeListener)
                 setOffloadEnabled(false)
+                // Same session as the main player, so the equalizer and loudness effects cover both songs.
+                localPlayer.audioSessionId.takeIf { it != C.AUDIO_SESSION_ID_UNSET }?.let { audioSessionId = it }
                 skipSilenceEnabled = localPlayer.skipSilenceEnabled
             }
 
@@ -3380,6 +3428,7 @@ class MusicService :
                         return@launch
                     }
 
+                    crossfadeIncomingCueMs = plan.incomingCueMs
                     val style =
                         if (plan.style == AutoMixStyle.DJ_BLEND &&
                             startPosition - plan.transitionStartMs > AutoMixTransition.MAX_CUE_CORRECTION_MS
@@ -3409,6 +3458,7 @@ class MusicService :
                     )
 
                     var waitingForIncomingSinceMs: Long? = null
+                    var appliedWarpRate = plan.incomingPlaybackRate
                     while (isActive) {
                         if (player.currentMediaItem?.mediaId != outgoingMediaId ||
                             resolveCrossfadeTarget() != target
@@ -3417,24 +3467,35 @@ class MusicService :
                             return@launch
                         }
 
+                        // The outgoing song can run out slightly before the planned end. That is a
+                        // finished blend, not a pause: finish it instead of stopping the next song.
+                        if (crossfadePlaybackRequested && hasOutgoingSongEnded(plan.transitionEndMs)) {
+                            crossfadeProgress = 1f
+                            incomingPlayer.playWhenReady = true
+                            updateAutoMixFilters(style, 1f, plan)
+                            applyCrossfadeVolumes(
+                                progress = 1f,
+                                outgoingBaseVolume = crossfadeBaseVolume,
+                                incomingBaseVolume = crossfadeIncomingBaseVolume,
+                                outgoingPlayer = localPlayer,
+                                incomingPlayer = incomingPlayer,
+                                style = style,
+                            )
+                            break
+                        }
+
                         if (!crossfadePlaybackRequested || !player.isPlaying) {
                             incomingPlayer.pause()
                             waitingForIncomingSinceMs = null
-                            if (player.playbackState == Player.STATE_ENDED ||
-                                player.currentPosition >= plan.transitionEndMs
-                            ) {
-                                abortCrossfadeAndResumePrimary("primary_ended_during_crossfade")
-                                return@launch
-                            }
                         } else {
                             incomingPlayer.playWhenReady = true
                             if (!incomingPlayer.isPlaying) {
                                 val nowMs = android.os.SystemClock.elapsedRealtime()
                                 val waitStartMs = waitingForIncomingSinceMs ?: nowMs
                                 waitingForIncomingSinceMs = waitStartMs
-                                if (nowMs - waitStartMs > AutoMixTransition.MAX_CUE_CORRECTION_MS ||
-                                    player.currentPosition >= plan.transitionEndMs
-                                ) {
+                                val stallLimitMs =
+                                    if (crossfadeProgress == 0f) CROSSFADE_START_STALL_MS else CROSSFADE_MIX_STALL_MS
+                                if (nowMs - waitStartMs > stallLimitMs) {
                                     abortCrossfadeAndResumePrimary("secondary_player_interrupted")
                                     return@launch
                                 }
@@ -3444,10 +3505,14 @@ class MusicService :
                                     fadeClock.progress(player.currentPosition)
                                 if (canWarpTempo && crossfadeProgress > 0.72f) {
                                     val rate = AutoMixTransition.tempoRate(plan.incomingPlaybackRate, crossfadeProgress.toDouble())
-                                    incomingPlayer.playbackParameters = PlaybackParameters(
-                                        (basePlaybackParams.speed * rate.toFloat()).coerceIn(0.25f, 4f),
-                                        basePlaybackParams.pitch,
-                                    )
+                                    // Every speed change restarts the time stretcher, so change it in steps.
+                                    if (kotlin.math.abs(rate - appliedWarpRate) >= CROSSFADE_WARP_STEP) {
+                                        appliedWarpRate = rate
+                                        incomingPlayer.playbackParameters = PlaybackParameters(
+                                            (basePlaybackParams.speed * rate.toFloat()).coerceIn(0.25f, 4f),
+                                            basePlaybackParams.pitch,
+                                        )
+                                    }
                                 }
 
                                 updateAutoMixFilters(style, crossfadeProgress, plan)
@@ -3481,6 +3546,16 @@ class MusicService :
                     abortCrossfadeAndResumePrimary("crossfade_exception")
                 }
             }
+    }
+
+    /** True once the main player has stopped by itself at the end of the outgoing song. */
+    private fun hasOutgoingSongEnded(transitionEndMs: Long): Boolean {
+        if (player.playbackState == Player.STATE_ENDED) return true
+        if (player.playWhenReady || !localPlayer.pauseAtEndOfMediaItems) {
+            return player.currentPosition >= transitionEndMs && !player.isPlaying
+        }
+        val duration = player.duration
+        return duration == C.TIME_UNSET || duration - player.currentPosition < CROSSFADE_END_SLACK_MS
     }
 
     private suspend fun awaitCrossfadePlayerReady(
@@ -3545,28 +3620,22 @@ class MusicService :
                     return
                 }
 
-                // Each seek takes time to buffer while the incoming player keeps running, so
-                // seek ahead by the measured lag. Otherwise the last moment is heard twice.
+                // Each seek takes time to buffer while the incoming player keeps running. Seek
+                // ahead by the measured lag until the main player is level with it or just
+                // ahead: landing behind would play the last moment twice.
                 var seekLeadMs = 0L
-                for (attempt in 0 until 4) {
-                    val primaryPosition = player.currentPosition.coerceAtLeast(0L)
-                    val secondaryPosition = incomingPlayer.currentPosition.coerceAtLeast(0L)
-                    if (!needsCorrectiveCrossfadeSeek(
-                            primaryPositionMs = primaryPosition,
-                            secondaryPositionMs = secondaryPosition,
-                            maximumDriftMs = CROSSFADE_HANDOFF_MAX_DRIFT_MS,
-                        )
-                    ) {
-                        break
-                    }
-                    seekLeadMs = (seekLeadMs + secondaryPosition - primaryPosition).coerceIn(0L, 3_000L)
-                    player.seekTo(targetIndex, secondaryPosition + seekLeadMs)
+                for (attempt in 0 until CROSSFADE_HANDOFF_ATTEMPTS) {
+                    if (!awaitPrimaryPositionAdvance(targetIndex, player.currentPosition)) break
+                    delay(CROSSFADE_HANDOFF_SETTLE_MS)
+                    val aheadMs = player.currentPosition - incomingPlayer.currentPosition
+                    if (aheadMs in -CROSSFADE_HANDOFF_MAX_BEHIND_MS..CROSSFADE_HANDOFF_MAX_AHEAD_MS) break
+                    seekLeadMs = (seekLeadMs + CROSSFADE_HANDOFF_AIM_AHEAD_MS - aheadMs).coerceIn(0L, 3_000L)
+                    player.seekTo(targetIndex, incomingPlayer.currentPosition + seekLeadMs)
                     if (!awaitPrimaryCrossfadeHandoffReady(incomingPlayer)) {
                         abortCrossfadeAndResumePrimary("primary_resync_not_ready")
                         handoffCompleted = true
                         return
                     }
-                    delay(60L)
                 }
 
                 if (!performCrossfadeHandoff(targetIndex, incomingPlayer)) {
@@ -3811,22 +3880,30 @@ class MusicService :
                 (player.duration != C.TIME_UNSET && player.currentPosition >= player.duration)
 
         crossfadeSuppressedMediaId = currentMediaId
-        // If the queue already moved to the new song, don't replay what was just heard.
-        val heardPositionMs =
+        val incomingPositionMs =
             secondaryCrossfadePlayer
                 ?.currentPosition
-                ?.takeIf { targetIndex != C.INDEX_UNSET && player.currentMediaItemIndex == targetIndex }
+                ?.takeIf { targetIndex != C.INDEX_UNSET }
+        val alreadyOnTarget = player.currentMediaItemIndex == targetIndex
+        // How much of the next song has been played out loud during this blend.
+        val heardMs =
+            if (incomingPositionMs != null && crossfadeProgress > 0f) incomingPositionMs - crossfadeIncomingCueMs else 0L
+        val moveToTarget =
+            targetIndex != C.INDEX_UNSET &&
+                !alreadyOnTarget &&
+                reason != "transition_target_changed" &&
+                (primaryAtEnd || heardMs > CROSSFADE_REPEAT_TOLERANCE_MS)
 
         Timber.tag(TAG).w("Falling back to primary playback after crossfade failure: reason=%s", reason)
         cancelCrossfade(resetVolume = true, resetPauseAtEnd = true)
 
         if (!shouldResumePlayback || player.currentMediaItem == null) return
-        if (heardPositionMs != null && heardPositionMs > player.currentPosition) {
-            player.seekTo(heardPositionMs)
-        }
+        when {
+            moveToTarget -> player.seekTo(targetIndex, if (heardMs > 0L) incomingPositionMs ?: 0L else 0L)
+            alreadyOnTarget && incomingPositionMs != null && incomingPositionMs > player.currentPosition ->
+                player.seekTo(incomingPositionMs)
 
-        if (primaryAtEnd && targetIndex != C.INDEX_UNSET) {
-            player.seekTo(targetIndex, 0L)
+            primaryAtEnd && player.hasNextMediaItem() -> player.seekToNextMediaItem()
         }
         player.play()
     }
@@ -9565,6 +9642,13 @@ class MusicService :
                     .Builder(context)
                     .setEnableFloatOutput(false)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    // A larger floor than the default 250 ms, so a busy phone is less likely to starve it.
+                    .setAudioTrackBufferSizeProvider(
+                        DefaultAudioTrackBufferSizeProvider
+                            .Builder()
+                            .setMinPcmBufferDurationUs(AUDIO_MIN_BUFFER_US)
+                            .build(),
+                    )
                     .setAudioProcessorChain(
                         DefaultAudioSink.DefaultAudioProcessorChain(
                             processors,
@@ -10697,7 +10781,6 @@ class MusicService :
         const val CROSSFADE_HANDOFF_READY_TIMEOUT_MS = 5_000L
         const val CROSSFADE_HANDOFF_BUFFER_MS = 5_000L
         const val CROSSFADE_HANDOFF_SEEK_GUARD_MS = 750L
-        const val CROSSFADE_HANDOFF_MAX_DRIFT_MS = 75L
         const val CROSSFADE_HANDOFF_DURATION_MS = 96L
         const val CROSSFADE_HANDOFF_FRAME_MS = 8L
         const val CROSSFADE_HANDOFF_POLL_MS = 10L
@@ -10709,7 +10792,23 @@ class MusicService :
         const val PRIMARY_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 2_500
         const val CROSSFADE_MIN_BUFFER_MS = 15_000
         const val CROSSFADE_MAX_BUFFER_MS = 45_000
-        const val CROSSFADE_FRAME_MS = 3L
+        // Android smooths volume over about 20 ms, so updating faster than this only adds load.
+        const val CROSSFADE_FRAME_MS = 15L
+        const val CROSSFADE_HEADROOM_DIP = 0.1f
+        const val CROSSFADE_WARP_STEP = 0.01
+        const val CROSSFADE_START_STALL_MS = 1_500L
+        const val CROSSFADE_MIX_STALL_MS = 600L
+        const val CROSSFADE_END_SLACK_MS = 1_500L
+        const val CROSSFADE_REPEAT_TOLERANCE_MS = 1_000L
+        const val CROSSFADE_HANDOFF_ATTEMPTS = 6
+        const val CROSSFADE_HANDOFF_SETTLE_MS = 120L
+        const val CROSSFADE_HANDOFF_AIM_AHEAD_MS = 60L
+        const val CROSSFADE_HANDOFF_MAX_BEHIND_MS = 20L
+        const val CROSSFADE_HANDOFF_MAX_AHEAD_MS = 160L
+        const val AUDIO_MIN_BUFFER_US = 400_000
+        const val AUDIO_UNDERRUN_LIMIT = 4
+        const val AUDIO_UNDERRUN_WINDOW_MS = 10_000L
+        const val AUDIO_RESTART_COOLDOWN_MS = 60_000L
         const val MIN_AUDIBLE_EFFECTIVE_VOLUME = 0.01f
         const val STUCK_MUTED_VOLUME_EPSILON = 0.001f
         const val AUDIBLE_PLAYBACK_VOLUME_CHECK_MS = 2_000L

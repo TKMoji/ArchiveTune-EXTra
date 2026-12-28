@@ -563,6 +563,7 @@ val LocalSongsSortTypeKey = stringPreferencesKey("local_songs_sort_type")
 val LocalSongsSortDescendingKey = booleanPreferencesKey("local_songs_sort_descending")
 
 val LocalScanExtractionVersionKey = intPreferencesKey("local_scan_extraction_version")
+val LocalSongsScannedOnceKey = booleanPreferencesKey("local_songs_scanned_once")
 
 val ListenBrainzEnabledKey = booleanPreferencesKey("listenbrainz_enabled")
 val ListenBrainzTokenKey = stringPreferencesKey("listenbrainz_token")

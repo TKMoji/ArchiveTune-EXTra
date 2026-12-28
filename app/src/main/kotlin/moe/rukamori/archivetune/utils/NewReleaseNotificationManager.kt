@@ -161,7 +161,7 @@ object NewReleaseNotificationManager {
             val notification =
                 NotificationCompat
                     .Builder(context, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.small_icon)
+                    .setSmallIcon(notificationSmallIcon)
                     .setContentTitle(
                         context.getString(
                             R.string.new_release_notification_title,
@@ -185,7 +185,7 @@ object NewReleaseNotificationManager {
             val summary =
                 NotificationCompat
                     .Builder(context, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.small_icon)
+                    .setSmallIcon(notificationSmallIcon)
                     .setContentTitle(
                         context.getString(R.string.new_release_notification_more_title),
                     )

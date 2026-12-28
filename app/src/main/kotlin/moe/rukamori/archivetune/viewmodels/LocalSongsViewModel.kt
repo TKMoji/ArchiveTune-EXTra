@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.viewmodels
 
+import kotlinx.coroutines.flow.first
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
@@ -29,7 +30,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class LocalSongsViewModel @Inject constructor(
-    database: MusicDatabase,
+    private val database: MusicDatabase,
     private val scanLocalMusic: ScanLocalMusicUseCase,
 ) : ViewModel() {
     private val _scanState = MutableStateFlow<LocalSongsScanState>(LocalSongsScanState.Empty)
@@ -41,6 +42,8 @@ class LocalSongsViewModel @Inject constructor(
         SharingStarted.WhileSubscribed(5_000),
         emptyList(),
     )
+
+    suspend fun hasScannedSongs(): Boolean = database.localSongs().first().isNotEmpty()
 
     fun scanDevice(scanConfig: LocalSongScanConfig = LocalSongScanConfig()) {
         if (scanJob?.isActive == true) return

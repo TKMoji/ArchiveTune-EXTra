@@ -811,6 +811,20 @@ fun AppearanceStudioScreen(
             PreferenceGroup(title = stringResource(R.string.studio_more_appearance)) {
                 item {
                     PreferenceEntry(
+                        title = { Text(stringResource(R.string.app_icon)) },
+                        icon = { Icon(painterResource(R.drawable.app_icon_small), null) },
+                        onClick = { attemptExit(detailsRoute = "settings/appearance/icon") },
+                    )
+                }
+                item {
+                    PreferenceEntry(
+                        title = { Text(stringResource(R.string.studio_basic_theme)) },
+                        icon = { Icon(painterResource(R.drawable.palette), null) },
+                        onClick = { attemptExit(detailsRoute = AppearanceDetailPage.THEME.route()) },
+                    )
+                }
+                item {
+                    PreferenceEntry(
                         title = { Text(stringResource(R.string.studio_basic_display)) },
                         icon = { Icon(painterResource(R.drawable.text_fields), null) },
                         onClick = { attemptExit(detailsRoute = AppearanceDetailPage.DISPLAY.route()) },

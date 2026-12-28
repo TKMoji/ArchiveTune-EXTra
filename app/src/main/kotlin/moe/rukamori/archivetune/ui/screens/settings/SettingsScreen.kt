@@ -571,6 +571,7 @@ internal fun searchableSettingsRoute(
             "stats" -> "stats"
             "connect_pc" -> "settings/connect"
             "appearance_studio" -> "settings/appearance_studio"
+            "app_icon" -> "settings/appearance/icon"
             "modified", "modified_settings" -> "settings/modified"
             "mascot" -> "settings/mascot"
             "appearance_extras" -> "settings/appearance/extras"

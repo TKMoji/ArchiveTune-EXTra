@@ -182,4 +182,27 @@
     <string name="local_category_folders">Folders</string>
     <string name="include_local_files">Include local files</string>
     <string name="song_actions">Song actions</string>
+    <string name="restore_report_title">Your settings were restored</string>
+    <string name="restore_report_nothing_removed">No settings have been removed. Everything saved in your backup was put back.</string>
+    <string name="restore_report_unknown_version">This backup does not say which version made it, so it is compared with all earlier versions.</string>
+    <string name="restore_report_new">New settings</string>
+    <string name="restore_report_moved">Moved</string>
+    <string name="restore_report_changed">Works differently</string>
+    <string name="restore_report_check">Worth checking</string>
+    <string name="restore_report_check_items">• Permissions are not part of a backup. Allow notifications and local files again if asked.\n• The app icon is not part of a backup. Pick it again under Settings → Appearance → App icon.\n• Scheduled backups: choose the backup folder again if it shows none.\n• Local files: run Scan device once to list the songs on this phone.</string>
+    <string name="restore_report_open">Open</string>
+    <string name="restore_report_reopen">What changed since your backup</string>
+    <string name="restore_report_reopen_desc">Notes from your last restore</string>
+    <string name="restore_change_block_devices">Disable Cast, car and device connections</string>
+    <string name="restore_change_block_devices_advice">Off by default. Turn it on only if music should stay on this phone, headphones and Bluetooth speakers.</string>
+    <string name="restore_change_dns">Switch DNS automatically</string>
+    <string name="restore_change_dns_advice">Appears when DNS over HTTPS is on. Turn it on if songs or pages sometimes fail to load.</string>
+    <string name="restore_change_top_local">Include local files in My Top</string>
+    <string name="restore_change_top_local_advice">On by default. Change it from the three-dot menu of the My Top playlist.</string>
+    <string name="restore_change_swipe">Swipe song to add to queue</string>
+    <string name="restore_change_swipe_advice">Now under Playback, in the Misc section. Your choice is unchanged.</string>
+    <string name="restore_change_listed">More pages are listed in Settings</string>
+    <string name="restore_change_listed_advice">App icon, always-on display, navigation bar, home and recommendations, language packs and PO token no longer need a search. Nothing to change.</string>
+    <string name="restore_change_automix">Smart DJ Automix tempo matching</string>
+    <string name="restore_change_automix_advice">Songs are now tempo-matched only when their speeds are close, and blend without it otherwise. Nothing to change.</string>
 </resources>

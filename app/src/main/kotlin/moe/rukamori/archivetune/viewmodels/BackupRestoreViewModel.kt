@@ -7,6 +7,8 @@
 
 package moe.rukamori.archivetune.viewmodels
 
+import moe.rukamori.archivetune.backup.RestoreReportStore
+import moe.rukamori.archivetune.backup.RestoreReport
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -655,7 +657,10 @@ class BackupRestoreViewModel
                                         when (name) {
                                             SETTINGS_XML_FILENAME -> {
                                                 emit(context.getString(R.string.restore_step_restoring_settings), indeterminate = true)
-                                                restoreSettingsFromXml(context, zip, settingsExcludedKeys)
+                                                RestoreReportStore.write(
+                                                    context,
+                                                    restoreSettingsFromXml(context, zip, settingsExcludedKeys),
+                                                )
                                             }
 
                                             SETTINGS_FILENAME -> {
@@ -665,6 +670,7 @@ class BackupRestoreViewModel
                                                 (settingsDir / SETTINGS_FILENAME).outputStream().use { out ->
                                                     zip.copyTo(out)
                                                 }
+                                                RestoreReportStore.write(context, RestoreReport(null, emptySet(), seen = false))
                                             }
 
                                             InternalDatabase.DB_NAME,
@@ -732,9 +738,10 @@ class BackupRestoreViewModel
             context: Context,
             inputStream: java.io.InputStream,
             excludedKeyNames: Set<String> = emptySet(),
-        ) {
+        ): RestoreReport {
+            var backupVersionCode: Int? = null
             val content = inputStream.readBytes().toString(Charsets.UTF_8)
-            if (content.isBlank()) return
+            if (content.isBlank()) return RestoreReport(null, emptySet(), seen = false)
 
             val parser = android.util.Xml.newPullParser()
             parser.setInput(StringReader(content))
@@ -751,6 +758,9 @@ class BackupRestoreViewModel
                 if (eventType == XmlPullParser.START_TAG) {
                     val name = parser.name
                     val keyName = parser.getAttributeValue(null, "name")
+                    if (name == "ArchiveTuneBackup") {
+                        backupVersionCode = parser.getAttributeValue(null, "appVersionCode")?.toIntOrNull()
+                    }
 
                     if (keyName != null && keyName !in excludedKeyNames) {
                         when (name) {
@@ -812,16 +822,13 @@ class BackupRestoreViewModel
                 eventType = parser.next()
             }
 
-            if (
-                booleans.isEmpty() &&
-                ints.isEmpty() &&
-                longs.isEmpty() &&
-                floats.isEmpty() &&
-                strings.isEmpty() &&
-                stringSets.isEmpty()
-            ) {
-                return
-            }
+            val report =
+                RestoreReport(
+                    backupVersionCode = backupVersionCode,
+                    backupKeys = booleans.keys + ints.keys + longs.keys + floats.keys + strings.keys + stringSets.keys,
+                    seen = false,
+                )
+            if (report.backupKeys.isEmpty()) return report
 
             context.dataStore.edit { prefs ->
                 booleans.forEach { (k, v) -> prefs[booleanPreferencesKey(k)] = v }
@@ -831,6 +838,7 @@ class BackupRestoreViewModel
                 strings.forEach { (k, v) -> prefs[stringPreferencesKey(k)] = v }
                 stringSets.forEach { (k, v) -> prefs[stringSetPreferencesKey(k)] = v }
             }
+            return report
         }
 
         private fun normalizeCsvHeaderCell(value: String): String =
