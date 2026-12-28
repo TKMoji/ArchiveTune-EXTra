@@ -17,7 +17,7 @@ I made changes in this fork with help from AI. It may contain mistakes, so pleas
 
 There is currently no difference in features between the two, only the package name and default icon. Pick whichever you prefer, or install both to use multiple accounts. Each keeps its own data.
 
-## ✨ Main features in EXTra
+## ✨ Main features in EXTra Edition
 
 - **Downloads:** a queue you can open from the download notification, and a list of the songs that failed, with retry.
 - **Multi-select:** pick several albums or songs on artist pages, then download them or add them to a playlist.
