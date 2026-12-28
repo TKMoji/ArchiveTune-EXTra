@@ -31,7 +31,7 @@ For the full list of inherited features, see [ArchiveTune Extended](https://gith
 
 ## 🛠️ Minor changes and fixes
 
-- **Playback:** fixes for crackling audio, for crossfade and Automix repeating or sounding rough, and for “Now Playing” showing on other songs.
+- **Playback:** changes to reduce crackling audio, fixes for crossfade and Automix repeating or sounding rough, and for “Now Playing” showing on other songs.
 - **Library:** pinned Library chip, long-press menu for recently played songs, a local files switch for My Top playlists, fewer duplicate local albums, and no automatic scan the first time you open Local files.
 - **Settings:** previously search-only pages (including App icon) are now listed, search entries that led nowhere were removed, and a restart prompt appears where needed.
 - **Interface:** separate app and notification icons, a reorganized About page, and a cleaner look for the screens added in EXTra.
