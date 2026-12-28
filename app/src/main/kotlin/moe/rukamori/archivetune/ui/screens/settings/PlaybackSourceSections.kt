@@ -670,15 +670,6 @@ internal fun PlaybackSourceSections(
             )
         }
         item {
-            PreferenceEntry(
-                title = { Text(stringResource(R.string.applemusic_settings)) },
-                description = stringResource(R.string.applemusic_helper_short),
-                icon = { Icon(painterResource(R.drawable.ic_music), null) },
-                onClick = { navController.navigate("settings/applemusic") },
-            )
-        }
-
-        item {
             SourceCheckRow(source = AudioSourceType.APPLE, positions = positions)
         }
     }
