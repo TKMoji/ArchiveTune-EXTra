@@ -306,20 +306,6 @@ fun BottomSheetMenu(
             onSurface = contentInk,
             onBackground = contentInk,
             onSurfaceVariant = contentInk.copy(alpha = 0.82f),
-            surfaceContainerLow = Color.Transparent,
-            surfaceContainer = Color.Transparent,
-            surfaceContainerHigh =
-                if (dark) {
-                    Color.White.copy(alpha = 0.08f)
-                } else {
-                    Color.Black.copy(alpha = 0.05f)
-                },
-            surfaceContainerHighest =
-                if (dark) {
-                    Color.White.copy(alpha = 0.14f)
-                } else {
-                    Color.Black.copy(alpha = 0.08f)
-                },
             outlineVariant = contentInk.copy(alpha = 0.12f),
             error = Color(0xFFFF453A),
         )

@@ -9,6 +9,8 @@
 
 package moe.rukamori.archivetune.ui.menu
 
+import moe.rukamori.archivetune.ui.component.SelectSongsMenuRow
+import moe.rukamori.archivetune.ui.component.menuCardColor
 import android.content.Intent
 import android.content.res.Configuration
 import android.widget.Toast
@@ -122,6 +124,7 @@ public fun PlaylistMenu(
     songList: List<Song>? = emptyList(),
     onChangeCover: (() -> Unit)? = null,
     onRemoveCover: (() -> Unit)? = null,
+    onSelect: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -469,7 +472,7 @@ public fun PlaylistMenu(
 
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = menuCardColor(MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth(),
     ) {
         PlaylistListItem(
@@ -628,6 +631,17 @@ public fun PlaylistMenu(
 
         item {
             Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        onSelect?.let { select ->
+            item {
+                MenuSurfaceSection(modifier = Modifier.padding(vertical = 6.dp)) {
+                    SelectSongsMenuRow {
+                        onDismiss()
+                        select()
+                    }
+                }
+            }
         }
 
         item {

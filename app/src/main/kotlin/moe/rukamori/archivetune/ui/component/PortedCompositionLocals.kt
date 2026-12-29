@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.ui.component
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -29,3 +30,14 @@ fun UnglassedDialogTheme(content: @Composable () -> Unit) {
 }
 
 val LocalGlassMenuContent = staticCompositionLocalOf { false }
+
+/**
+ * Colour for a card drawn on the menu sheet itself: see-through on the glass sheet, [solid]
+ * everywhere else. The sheet must not change the theme's container colours for this, because
+ * dialogs and drop-downs opened from a menu take their background from those.
+ */
+@Composable
+fun menuCardColor(
+    solid: Color,
+    glassAlpha: Float = 0f,
+): Color = if (LocalGlassMenuContent.current) MaterialTheme.colorScheme.onSurface.copy(alpha = glassAlpha) else solid

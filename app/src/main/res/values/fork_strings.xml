@@ -185,6 +185,7 @@
     <string name="restore_report_title">Your settings were restored</string>
     <string name="restore_report_nothing_removed">No settings have been removed. Everything saved in your backup was put back.</string>
     <string name="restore_report_unknown_version">This backup does not say which version made it, so it is compared with all earlier versions.</string>
+    <string name="restore_report_removed">Removed</string>
     <string name="restore_report_new">New settings</string>
     <string name="restore_report_moved">Moved</string>
     <string name="restore_report_changed">Works differently</string>
@@ -208,4 +209,8 @@
     <string name="filter_channels">Channels</string>
     <string name="channel_link_failed">Couldn\'t open that channel link. Showing search results instead.</string>
     <string name="restore_change_connect_button_advice">Now off and greyed out while device connections are disabled. Switch it on again after re-enabling them if you use ArchiveTune Connect.</string>
+    <string name="update_notice_title">This update changed settings you use</string>
+    <string name="update_notice_intro">These are turned on for you.</string>
+    <string name="restore_change_automix_end">Smart DJ Automix mix points</string>
+    <string name="restore_change_automix_end_advice">Mixes now finish where the song ends and are never shorter than your Crossfade duration. Nothing to change.</string>
 </resources>

@@ -51,7 +51,7 @@ fun NewActionButton(
     backgroundColor: Color = Color.Unspecified,
     contentColor: Color = Color.Unspecified,
 ) {
-    val containerColor = if (backgroundColor.isSpecified) backgroundColor else MaterialTheme.colorScheme.surfaceContainerHigh
+    val containerColor = if (backgroundColor.isSpecified) backgroundColor else menuCardColor(MaterialTheme.colorScheme.surfaceContainerHigh, glassAlpha = 0.07f)
     val actionContentColor = if (contentColor.isSpecified) contentColor else MaterialTheme.colorScheme.onSurfaceVariant
 
     FilledTonalButton(
@@ -230,7 +230,7 @@ fun NewIconButton(
     backgroundColor: Color = Color.Unspecified,
     contentColor: Color = Color.Unspecified,
 ) {
-    val containerColor = if (backgroundColor.isSpecified) backgroundColor else MaterialTheme.colorScheme.surfaceContainerHigh
+    val containerColor = if (backgroundColor.isSpecified) backgroundColor else menuCardColor(MaterialTheme.colorScheme.surfaceContainerHigh, glassAlpha = 0.07f)
     val iconContentColor = if (contentColor.isSpecified) contentColor else MaterialTheme.colorScheme.onSurfaceVariant
 
     FilledTonalIconButton(
@@ -271,7 +271,7 @@ fun MenuSurfaceSection(
 ) {
     Surface(
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = menuCardColor(MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(content = content)

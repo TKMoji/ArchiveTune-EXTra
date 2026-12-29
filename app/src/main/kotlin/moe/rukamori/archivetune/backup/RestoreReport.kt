@@ -7,6 +7,12 @@
 
 package moe.rukamori.archivetune.backup
 
+import moe.rukamori.archivetune.constants.SwipeToSongKey
+import moe.rukamori.archivetune.constants.SmartDjAutomixEnabledKey
+import moe.rukamori.archivetune.constants.ShowConnectInPlayerKey
+import moe.rukamori.archivetune.constants.BlockExternalDevicesKey
+import moe.rukamori.archivetune.BuildConfig
+import androidx.datastore.preferences.core.Preferences
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
@@ -38,12 +44,15 @@ data class SettingsChange(
     val route: String? = null,
     /** A backup that already has this setting came from a build that had it. */
     val key: String? = null,
+    /** Set when the person has the setting turned on, so an update tells them about it. */
+    val inUse: ((Preferences) -> Boolean)? = null,
 ) {
-    enum class Kind { NEW, MOVED, CHANGED }
+    enum class Kind { REMOVED, NEW, MOVED, CHANGED }
 }
 
 // Add an entry here whenever a release adds, removes, moves or changes the meaning of a setting.
-// 182 = v16.0, 183 = v16.0.1, 184 = v16.0.2, 185 = v16.0.3, 186 = v16.0.4.
+// 182 = v16.0, 183 = v16.0.1, 184 = v16.0.2, 185 = v16.0.3, 186 = v16.0.4, 187 = v16.0.5.
+// Give [SettingsChange.inUse] to anything removed, moved or changed, for the after-update notice.
 private val SETTINGS_CHANGES =
     listOf(
         SettingsChange(
@@ -75,6 +84,7 @@ private val SETTINGS_CHANGES =
             title = R.string.restore_change_swipe,
             advice = R.string.restore_change_swipe_advice,
             route = "settings/player",
+            inUse = { it[SwipeToSongKey] != false },
         ),
         SettingsChange(
             sinceVersionCode = 185,
@@ -88,6 +98,7 @@ private val SETTINGS_CHANGES =
             title = R.string.restore_change_automix,
             advice = R.string.restore_change_automix_advice,
             route = "settings/player",
+            inUse = { it[SmartDjAutomixEnabledKey] == true },
         ),
         SettingsChange(
             sinceVersionCode = 186,
@@ -95,6 +106,15 @@ private val SETTINGS_CHANGES =
             title = R.string.show_connect_in_player,
             advice = R.string.restore_change_connect_button_advice,
             route = "settings/player",
+            inUse = { it[BlockExternalDevicesKey] == true && it[ShowConnectInPlayerKey] != false },
+        ),
+        SettingsChange(
+            sinceVersionCode = 187,
+            kind = SettingsChange.Kind.CHANGED,
+            title = R.string.restore_change_automix_end,
+            advice = R.string.restore_change_automix_end_advice,
+            route = "settings/player",
+            inUse = { it[SmartDjAutomixEnabledKey] == true },
         ),
     )
 
@@ -126,6 +146,41 @@ object RestoreReportStore {
                 backupKeys = lines.getOrNull(2).orEmpty().split(',').filterTo(HashSet()) { it.isNotBlank() },
             )
         }.getOrNull()
+
+    private fun file(context: Context) = File(context.filesDir, FILE_NAME)
+}
+
+/** Remembers which version ran last, to tell the person what an update changed for them. */
+object UpdateNoticeStore {
+    private const val FILE_NAME = "last_version"
+
+    // Versions up to 16.0.4 did not record themselves.
+    private const val LAST_UNRECORDED_VERSION = 186
+
+    /** Changes to settings in use since the last run. Empty on a new install. Reads files. */
+    fun pending(
+        context: Context,
+        preferences: Preferences,
+    ): List<SettingsChange> {
+        val previous = runCatching { file(context).readText().trim().toInt() }.getOrNull()
+            ?: LAST_UNRECORDED_VERSION.takeIf { wasUpdated(context) }
+        val changes =
+            SETTINGS_CHANGES.filter { change ->
+                previous != null && change.sinceVersionCode > previous && change.inUse?.invoke(preferences) == true
+            }
+        if (changes.isEmpty()) markSeen(context)
+        return changes
+    }
+
+    fun markSeen(context: Context) {
+        runCatching { file(context).writeText(BuildConfig.VERSION_CODE.toString()) }
+    }
+
+    private fun wasUpdated(context: Context): Boolean =
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            info.lastUpdateTime > info.firstInstallTime
+        }.getOrDefault(false)
 
     private fun file(context: Context) = File(context.filesDir, FILE_NAME)
 }

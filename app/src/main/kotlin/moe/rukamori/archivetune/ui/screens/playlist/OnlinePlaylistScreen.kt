@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.screens.playlist
 
+import moe.rukamori.archivetune.ui.component.SelectedSongsActions
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -874,6 +875,10 @@ fun OnlinePlaylistScreen(
                             contentDescription = null,
                         )
                     }
+                    SelectedSongsActions(
+                        selected = wrappedSongs.filter { it.isSelected }.map { it.item.second.toMediaItem().metadata!! },
+                        onDone = { selection = false },
+                    )
                     IconButton(
                         onClick = {
                             menuState.show {
@@ -915,7 +920,10 @@ fun OnlinePlaylistScreen(
                                         songs = songs,
                                         coroutineScope = coroutineScope,
                                         onDismiss = menuState::dismiss,
-                                        selectAction = { selection = true },
+                                        selectAction = {
+                                            wrappedSongs.forEach { it.isSelected = false }
+                                            selection = true
+                                        },
                                         canSelect = true,
                                         snackbarHostState = snackbarHostState,
                                     )

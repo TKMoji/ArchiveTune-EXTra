@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.menu
 
+import moe.rukamori.archivetune.ui.component.menuCardColor
 import moe.rukamori.archivetune.ui.component.SmartDjControlsDialog
 import moe.rukamori.archivetune.ui.component.OtherSourcesSheet
 
@@ -321,7 +322,7 @@ fun PlayerMenu(
                                     Modifier
                                         .size(40.dp)
                                         .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                                        .background(menuCardColor(MaterialTheme.colorScheme.surfaceContainerHighest, glassAlpha = 0.12f)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -847,7 +848,7 @@ fun PlayerMenu(
         item(key = "zone1_now_playing") {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = menuCardColor(MaterialTheme.colorScheme.surfaceContainerLow),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
@@ -951,7 +952,7 @@ fun PlayerMenu(
                             modifier = Modifier.weight(1f),
                         )
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            color = menuCardColor(MaterialTheme.colorScheme.surfaceContainerHighest, glassAlpha = 0.12f),
                             shape = CircleShape,
                             modifier =
                                 Modifier
@@ -1345,7 +1346,7 @@ private fun PlayerVolumeCard(
 
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = menuCardColor(MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
@@ -1371,7 +1372,7 @@ private fun PlayerVolumeCard(
 
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                color = menuCardColor(MaterialTheme.colorScheme.surfaceContainerHighest, glassAlpha = 0.12f),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(

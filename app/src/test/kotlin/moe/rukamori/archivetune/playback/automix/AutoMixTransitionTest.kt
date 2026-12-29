@@ -94,12 +94,11 @@ class AutoMixTransitionTest {
     @Test
     fun cuesFollowBeatGridPhraseAndAudibleBounds() {
         val plan = AutoMixTransition.beatBlend(current, next, 60_000, 60_000, 10_000, 2_000)!!
-        assertEquals(49_600L, plan.transitionStartMs)
-        assertEquals(8_000L, plan.fadeMs)
+        assertEquals(51_600L, plan.transitionStartMs)
+        assertEquals(8_250L, plan.fadeMs)
         assertEquals(2_050L, plan.incomingCueMs)
-        assertEquals(57_600L, plan.transitionEndMs)
-        assertEquals(0.625, plan.bassSwapFraction, 1e-9)
-        assertTrue(plan.transitionEndMs <= current.contentEndMs)
+        assertEquals(59_850L, plan.transitionEndMs)
+        assertEquals(3_000.0 / 8_250.0, plan.bassSwapFraction, 1e-9)
         assertTrue(plan.incomingCueMs >= next.audibleStartMs)
 
         val tight = AutoMixTransition.beatBlend(current, next, 58_000, 10_100, 10_000, 2_000)
@@ -111,12 +110,23 @@ class AutoMixTransitionTest {
     fun skipsBeatBlendForLateSeekMissingOutroShortTrackClashingKeysAndVocals() {
         fun blend(outgoing: AutoMixAnalysis = current, incoming: AutoMixAnalysis = next, position: Long = 10_000, duration: Long = 60_000) =
             AutoMixTransition.beatBlend(outgoing, incoming, 60_000, duration, position, 2_000)
-        assertNull(blend(position = 53_000))
+        assertNull(blend(position = 58_000))
         assertNull(blend(outgoing = current.copy(outroAnalyzed = false)))
         assertNull(blend(duration = 1_800))
         assertNull(blend(incoming = next.copy(introKey = AutoMixKey(6, false))))
         assertNotNull(blend(incoming = next.copy(introKey = null)))
         assertNull(blend(current.copy(vocalActivity = List(240) { 0.95f }), next.copy(vocalActivity = List(240) { 0.95f })))
+    }
+
+    @Test
+    fun mixFinishesWhereTheSongStopsBeingAudible() {
+        assertEquals(59_850L, AutoMixTransition.songEndMs(current, 60_000))
+        assertEquals(59_850L, AutoMixTransition.songEndMs(null, 60_000))
+        val silentTail = current.copy(contentEndMs = 50_000, energyCurve = List(240) { if (it < 200) 0.4f else 0f })
+        assertEquals(50_000L, AutoMixTransition.songEndMs(silentTail, 60_000))
+        // A quiet ending is still part of the song.
+        val quietEnding = silentTail.copy(energyCurve = List(240) { if (it < 200) 0.4f else 0.04f })
+        assertEquals(59_850L, AutoMixTransition.songEndMs(quietEnding, 60_000))
     }
 
     @Test

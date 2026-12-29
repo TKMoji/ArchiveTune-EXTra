@@ -57,10 +57,9 @@ fun MuzoSongMenuHeader(
     artist: String?,
     modifier: Modifier = Modifier,
 ) {
-    val onGlassPopup = LocalGlassMenuContent.current
     Surface(
         shape = RoundedCornerShape(MuzoMenuHeaderCardCorner),
-        color = if (onGlassPopup) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent,
+        color = Color.Transparent,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(

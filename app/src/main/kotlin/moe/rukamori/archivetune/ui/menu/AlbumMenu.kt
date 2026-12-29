@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.menu
 
+import moe.rukamori.archivetune.ui.component.SelectSongsMenuRow
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
@@ -113,6 +114,7 @@ fun AlbumMenu(
     originalAlbum: Album,
     navController: NavController,
     onDismiss: () -> Unit,
+    onSelect: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
@@ -471,6 +473,17 @@ fun AlbumMenu(
 
         item {
             Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        onSelect?.let { select ->
+            item {
+                MenuSurfaceSection(modifier = Modifier.padding(vertical = 6.dp)) {
+                    SelectSongsMenuRow {
+                        onDismiss()
+                        select()
+                    }
+                }
+            }
         }
 
         item {

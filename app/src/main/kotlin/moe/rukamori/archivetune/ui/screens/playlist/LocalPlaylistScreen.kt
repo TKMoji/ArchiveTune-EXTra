@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.screens.playlist
 
+import moe.rukamori.archivetune.ui.component.SelectedSongsActions
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1225,6 +1226,14 @@ fun LocalPlaylistScreen(
                         )
                     }
 
+                    SelectedSongsActions(
+                        selected = selectedPlaylistSongs.map { it.song.toMediaMetadata() },
+                        onDone = {
+                            selection = false
+                            selectedSongMapIds = emptySet()
+                        },
+                    )
+
                     IconButton(
                         onClick = {
                             menuState.show {
@@ -1266,6 +1275,10 @@ fun LocalPlaylistScreen(
                                         playlist = currentPlaylist,
                                         coroutineScope = coroutineScope,
                                         onDismiss = menuState::dismiss,
+                                        onSelect = {
+                                            selectedSongMapIds = emptySet()
+                                            selection = true
+                                        },
                                         onChangeCover =
                                             if (
                                                 currentPlaylist.playlist.isEditable == true &&

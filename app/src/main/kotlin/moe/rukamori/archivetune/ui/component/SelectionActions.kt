@@ -1,5 +1,18 @@
 package moe.rukamori.archivetune.ui.component
 
+import moe.rukamori.archivetune.utils.isLocalMediaId
+import moe.rukamori.archivetune.ui.utils.sendAddMissingDownloads
+import moe.rukamori.archivetune.ui.utils.HeaderDownloadItem
+import moe.rukamori.archivetune.models.MediaMetadata
+import moe.rukamori.archivetune.LocalDownloadUtil
+import moe.rukamori.archivetune.LocalDatabase
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.foundation.clickable
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
@@ -108,4 +121,75 @@ fun SelectionPlaylistDialog(
             onAdded()
         },
     )
+}
+
+/** "Select" row for an album or playlist menu. */
+@Composable
+fun SelectSongsMenuRow(onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.select_items)) },
+        leadingContent = { Icon(painterResource(R.drawable.select_all), null) },
+        modifier = Modifier.clickable(onClick = onClick),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
+}
+
+/** Top bar button that starts selecting songs. */
+@Composable
+fun SelectionStartButton(onStart: () -> Unit) {
+    IconButton(onClick = onStart, onLongClick = {}) {
+        Icon(painterResource(R.drawable.select_all), stringResource(R.string.select_items))
+    }
+}
+
+/** Download and "Add to playlist" for the selected songs, shown in the top bar. */
+@Composable
+fun SelectedSongsActions(
+    selected: List<MediaMetadata>,
+    onDone: () -> Unit,
+) {
+    val context = LocalContext.current
+    val database = LocalDatabase.current
+    val downloadUtil = LocalDownloadUtil.current
+    var forPlaylist by remember { mutableStateOf<List<MediaMetadata>>(emptyList()) }
+    var showPlaylistDialog by remember { mutableStateOf(false) }
+
+    SelectionPlaylistDialog(
+        isVisible = showPlaylistDialog,
+        onGetSong = {
+            withContext(Dispatchers.IO) {
+                database.withTransaction { forPlaylist.forEach { insert(it) } }
+            }
+            forPlaylist.map { it.id }
+        },
+        onDismiss = { showPlaylistDialog = false },
+        onAdded = onDone,
+    )
+
+    IconButton(
+        onClick = {
+            // Songs that are already files on the phone have nothing to download.
+            sendAddMissingDownloads(
+                context,
+                selected.filterNot { it.id.isLocalMediaId() }.map { HeaderDownloadItem(it.id, it.title) },
+                downloadUtil.downloads.value,
+            )
+            Toast.makeText(context, R.string.added_to_downloads, Toast.LENGTH_SHORT).show()
+            onDone()
+        },
+        onLongClick = {},
+        enabled = selected.isNotEmpty(),
+    ) {
+        Icon(painterResource(R.drawable.download), stringResource(R.string.download))
+    }
+    IconButton(
+        onClick = {
+            forPlaylist = selected
+            showPlaylistDialog = true
+        },
+        onLongClick = {},
+        enabled = selected.isNotEmpty(),
+    ) {
+        Icon(painterResource(R.drawable.playlist_add), stringResource(R.string.add_to_playlist))
+    }
 }

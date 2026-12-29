@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.ui.menu
 
+import moe.rukamori.archivetune.ui.component.menuCardColor
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
@@ -194,7 +195,7 @@ fun YouTubePlaylistMenu(
 
     Surface(
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = menuCardColor(MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth(),
     ) {
         YouTubeListItem(

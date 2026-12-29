@@ -137,6 +137,11 @@ data class AutoMixPlan(
     val vocalOverlap: Double,
     val markerVisible: Boolean,
 ) {
+    /** True when a player prepared for [other] can be used for this plan as it is. */
+    fun sameWindowAs(other: AutoMixPlan): Boolean =
+        style == other.style && transitionStartMs == other.transitionStartMs &&
+            transitionEndMs == other.transitionEndMs && incomingCueMs == other.incomingCueMs
+
     companion object {
         fun fallback(
             fadeMs: Long,

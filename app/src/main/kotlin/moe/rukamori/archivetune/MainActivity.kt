@@ -9,6 +9,9 @@
 
 package moe.rukamori.archivetune
 
+import moe.rukamori.archivetune.ui.component.UpdateNoticeDialog
+import moe.rukamori.archivetune.backup.UpdateNoticeStore
+import moe.rukamori.archivetune.backup.SettingsChange
 import moe.rukamori.archivetune.innertube.utils.ChannelLink
 import moe.rukamori.archivetune.ui.component.RestoreReportDialog
 import moe.rukamori.archivetune.backup.RestoreReportStore
@@ -3238,6 +3241,29 @@ class MainActivity : ComponentActivity() {
                         }
                         RestoreReportDialog(
                             report = report,
+                            onDismiss = close,
+                            onOpen = { route ->
+                                close()
+                                navController.navigate(route)
+                            },
+                        )
+                    }
+
+                    // Shown once after an update that changed settings in use.
+                    var updateChanges by remember { mutableStateOf(emptyList<SettingsChange>()) }
+                    LaunchedEffect(Unit) {
+                        updateChanges =
+                            withContext(Dispatchers.IO) {
+                                UpdateNoticeStore.pending(applicationContext, applicationContext.dataStore.data.first())
+                            }
+                    }
+                    if (restoreReport == null && updateChanges.isNotEmpty()) {
+                        val close = {
+                            updateChanges = emptyList()
+                            UpdateNoticeStore.markSeen(applicationContext)
+                        }
+                        UpdateNoticeDialog(
+                            changes = updateChanges,
                             onDismiss = close,
                             onOpen = { route ->
                                 close()

@@ -2,7 +2,7 @@
 
 A personal fork of [ArchiveTune Extended](https://github.com/S1LOnik/ArchiveTune-Extended), made to suit my own preferences and add a few features I wanted.
 
-**Version 16.0.4**, currently based on ArchiveTune Extended 16.7.9.
+**Version 16.0.5**, currently based on ArchiveTune Extended 16.7.9.
 
 ## 🤖 AI disclaimer
 
@@ -20,23 +20,23 @@ There is currently no difference in features between the two, only the package n
 ## ✨ Main features in EXTra
 
 - **Downloads:** a queue you can open from the download notification, and a list of the songs that failed, with retry.
-- **Multi-select:** pick several albums or songs on artist pages, then download them or add them to a playlist.
+- **Multi-select:** pick several songs in albums and playlists, or albums and songs on artist pages, then download them or add them to a playlist.
 - **Local files:** browse by folder, album or artist.
 - **Channel search:** find regular YouTube channels too, or paste a channel link to open its page.
 - **Disable device connections:** turn off Google Cast, Android Auto, Automotive and ArchiveTune Connect. Bluetooth keeps working.
 - **Stream error recovery:** save your account, then log out and back in from the player when a retry doesn’t help.
 - **Automatic DNS switching:** tries another DNS server when one fails.
-- **Restore notes:** after restoring a backup, see which settings are new or have moved, and what to check.
+- **Settings notes:** after restoring a backup or updating, see which settings are new, moved or changed.
 
 For the full list of inherited features, see [ArchiveTune Extended](https://github.com/S1LOnik/ArchiveTune-Extended).
 
 ## 🛠️ Minor changes and fixes
 
-- **Playback:** changes to reduce crackling audio, fixes for crossfade and Automix repeating or sounding rough, and for “Now Playing” showing on other songs.
+- **Playback:** changes to reduce crackling audio, fixes for crossfade and Automix repeating, cutting songs off early or sounding rough, and for “Now Playing” showing on other songs.
 - **Search:** clear matches are listed first.
 - **Library:** pinned Library chip, long-press menu for recently played songs, a local files switch for My Top playlists, fewer duplicate local albums, and no automatic scan the first time you open Local files.
 - **Settings:** previously search-only pages (including App icon) are now listed, search entries that led nowhere were removed, and a restart prompt appears where needed.
-- **Interface:** separate app and notification icons, a reorganized About page, and a cleaner look for the screens added in EXTra.
+- **Interface:** separate app and notification icons, a reorganized About page, see-through dialogs fixed, and a cleaner look for the screens added in EXTra.
 - **Maintenance:** update checks point to this repository, sign-in loop and canvas background fixes, and diagnostics in Developer settings.
 
 ## 📥 Download

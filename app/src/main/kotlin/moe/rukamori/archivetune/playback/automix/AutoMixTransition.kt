@@ -7,6 +7,7 @@
 
 package moe.rukamori.archivetune.playback.automix
 
+import kotlin.math.floor
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.pow
@@ -14,13 +15,23 @@ import kotlin.math.roundToLong
 
 internal object AutoMixTransition {
     private const val MIN_BEAT_CONFIDENCE = 0.45
-    private const val MAX_INTRO_CUE_MS = 12_000L
+    const val MAX_INTRO_CUE_MS = 12_000L
+    private const val SILENCE_RATIO = 0.05f
     const val END_GUARD_MS = 150L
     const val MAX_CUE_CORRECTION_MS = 160L
 
     private const val MAX_BLEND_MS = 18_000L
     private const val MIN_TEMPO_RATE = 0.92
     private const val MAX_TEMPO_RATE = 1.08
+
+    /** Where the song stops being audible. A mix that finishes before this cuts the song off. */
+    fun songEndMs(analysis: AutoMixAnalysis?, durationMs: Long): Long {
+        val mediaEnd = (durationMs - END_GUARD_MS).coerceAtLeast(0L)
+        if (analysis == null || !analysis.outroAnalyzed || analysis.energyCurve.isEmpty()) return mediaEnd
+        val silence = analysis.energyCurve.average().toFloat() * SILENCE_RATIO
+        val audibleEnd = (analysis.energyCurve.indexOfLast { it > silence } + 1) * AUTO_MIX_CURVE_STEP_MS
+        return maxOf(audibleEnd, analysis.contentEndMs).coerceIn(0L, mediaEnd)
+    }
 
     fun matchingRate(current: AutoMixAnalysis, next: AutoMixAnalysis): Double? {
         if (listOf(current, next).any {
@@ -49,7 +60,7 @@ internal object AutoMixTransition {
         val incomingKey = next.introKey
         if (outgoingKey != null && incomingKey != null && !outgoingKey.isCompatibleWith(incomingKey)) return null
 
-        val end = minOf(current.contentEndMs, currentDurationMs - END_GUARD_MS)
+        val end = songEndMs(current, currentDurationMs)
         val nextEnd = minOf(next.contentEndMs, nextDurationMs.takeIf { it > 0 } ?: next.durationMs) - END_GUARD_MS
         if (end < minFadeMs || nextEnd < minFadeMs) return null
         val audibleStart = next.audibleStartMs.coerceAtLeast(0)
@@ -60,12 +71,15 @@ internal object AutoMixTransition {
         val outro = current.outroStartMs.coerceIn(maxOf(0L, end - MAX_BLEND_MS), end)
         val anchors = listOfNotNull(finalFade) + current.mixOutCandidatesMs.filter { it in outro until end } + outro
         for (anchor in anchors.distinct()) {
-            val start = gridAtOrAfter(anchor, current)
-            if (start < positionMs - MAX_CUE_CORRECTION_MS) continue
+            val available = end - gridAtOrAfter(anchor, current)
             for (beats in listOf(32, 16, 8, 4)) {
                 val duration = (beats * current.beatIntervalMs).roundToLong()
-                if (duration !in minFadeMs..MAX_BLEND_MS || duration > end - start) continue
-                val latestCue = minOf(introLimit, nextEnd - ceil(duration * maxOf(rate, 1.0)).toLong())
+                if (duration !in minFadeMs..MAX_BLEND_MS || duration > available) continue
+                // The mix finishes where the outgoing song does, starting on the last beat that allows it.
+                val start = gridAtOrBefore(end - duration, current)
+                if (start < 0 || start < positionMs - MAX_CUE_CORRECTION_MS) continue
+                val fade = end - start
+                val latestCue = minOf(introLimit, nextEnd - ceil(fade * maxOf(rate, 1.0)).toLong())
                 if (latestCue < audibleStart) continue
                 val cue = listOf(gridAtOrAfter(introAnchor, next, 4), gridAtOrAfter(introAnchor, next), gridAtOrAfter(audibleStart, next))
                     .firstOrNull { it in audibleStart..latestCue } ?: continue
@@ -88,12 +102,12 @@ internal object AutoMixTransition {
                     reason = "beat matched",
                     style = AutoMixStyle.DJ_BLEND,
                     transitionStartMs = start,
-                    transitionEndMs = start + duration,
-                    fadeMs = duration,
+                    transitionEndMs = end,
+                    fadeMs = fade,
                     incomingCueMs = cue,
                     incomingPlaybackRate = rate,
                     bassSwap = true,
-                    bassSwapFraction = swap.toDouble() / beats,
+                    bassSwapFraction = swap * current.beatIntervalMs / fade,
                     filterSweep = 0.0,
                     vocalOverlap = overlap,
                     markerVisible = true,
@@ -107,6 +121,12 @@ internal object AutoMixTransition {
         val interval = analysis.beatIntervalMs * beats
         val phase = analysis.downbeatPhaseMs
         return (phase + ceil((anchor - phase) / interval) * interval).roundToLong()
+    }
+
+    private fun gridAtOrBefore(anchor: Long, analysis: AutoMixAnalysis): Long {
+        val interval = analysis.beatIntervalMs
+        val phase = analysis.downbeatPhaseMs
+        return (phase + floor((anchor - phase) / interval) * interval).roundToLong()
     }
 
     fun tempoRate(initial: Double, progress: Double): Double =

@@ -9,6 +9,9 @@
 
 package moe.rukamori.archivetune.ui.screens.playlist
 
+import moe.rukamori.archivetune.models.toMediaMetadata
+import moe.rukamori.archivetune.ui.component.SelectionStartButton
+import moe.rukamori.archivetune.ui.component.SelectedSongsActions
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -697,6 +700,13 @@ fun AutoPlaylistScreen(
                         )
                     }
 
+                    SelectedSongsActions(
+                        selected = wrappedSongs.filter { it.isSelected }.map { it.item.toMediaMetadata() },
+                        onDone = {
+                            selection = false
+                            wrappedSongs.forEach { it.isSelected = false }
+                        },
+                    )
                     androidx.compose.material3.IconButton(
                         onClick = {
                             menuState.show {
@@ -727,6 +737,12 @@ fun AutoPlaylistScreen(
                             painter = painterResource(R.drawable.search),
                             contentDescription = null,
                         )
+                    }
+                    if (wrappedSongs.isNotEmpty()) {
+                        SelectionStartButton {
+                            wrappedSongs.forEach { it.isSelected = false }
+                            selection = true
+                        }
                     }
                     if (playlistId in listOf("liked", "liked_ytm")) {
                         androidx.compose.material3.IconButton(

@@ -705,6 +705,7 @@ class MusicService :
     private var crossfadeJob: Job? = null
     private var secondaryCrossfadePlayer: ExoPlayer? = null
     private var secondaryCrossfadeTarget: CrossfadeTarget? = null
+    private var secondaryCrossfadePlan: AutoMixPlan? = null
     private var isCrossfading = false
     private var crossfadeHandoffInProgress = false
     private var crossfadeBaseVolume = 1f
@@ -3041,6 +3042,10 @@ class MusicService :
             return
         }
 
+        // A newer analysis can move or restyle the mix. A player still holding the old plan's
+        // fade would silence the song at the old end point, so prepare it again.
+        if (secondaryCrossfadePlan?.sameWindowAs(plan) == false) releaseSecondaryCrossfadePlayer()
+
         activeAutoMixPlan = if (smartDjAutomixEnabled) plan else null
         activeCrossfadeStyle = if (smartDjAutomixEnabled) plan.style else AutoMixStyle.EQUAL_POWER
         AutoMixUiState.transitionWindow.value =
@@ -3332,6 +3337,7 @@ class MusicService :
             createSecondaryCrossfadePlayer().also { secondaryPlayer ->
                 secondaryCrossfadePlayer = secondaryPlayer
                 secondaryCrossfadeTarget = target
+                secondaryCrossfadePlan = plan
                 if (plan.style == AutoMixStyle.EQUAL_POWER && !localPlayer.skipSilenceEnabled &&
                     player.currentPosition + 1000 < plan.transitionStartMs) {
                     secondaryAutomixFilter.fade = PcmFade(cueMs, cueMs + plan.transitionEndMs - plan.transitionStartMs, true)
@@ -3914,6 +3920,7 @@ class MusicService :
         val playerToRelease = secondaryCrossfadePlayer ?: return
         secondaryCrossfadePlayer = null
         secondaryCrossfadeTarget = null
+        secondaryCrossfadePlan = null
         runCatching { playerToRelease.removeListener(secondaryCrossfadeListener) }
         runCatching { playerToRelease.stop() }
         runCatching { playerToRelease.clearMediaItems() }

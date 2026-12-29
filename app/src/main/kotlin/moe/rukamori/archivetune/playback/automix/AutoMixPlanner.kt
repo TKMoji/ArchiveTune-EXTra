@@ -81,9 +81,8 @@ object AutoMixPlanner {
             markerVisible = nums[10] > 0.5,
         )
         if (plan.style == AutoMixStyle.GAPLESS || plan.blocked) return plan
-        val mediaEnd = (currentTrack.durationMs - AutoMixTransition.END_GUARD_MS).coerceAtLeast(0L)
-        val currentEnd = current?.contentEndMs?.takeIf { it >= minFadeMs } ?: mediaEnd
-        val end = minOf(plan.transitionEndMs, mediaEnd, currentEnd)
+        // The native planner can finish a mix seconds before the song does, which cuts it off.
+        val end = AutoMixTransition.songEndMs(current, currentTrack.durationMs)
         val nextEnd = listOfNotNull(next?.contentEndMs, nextTrack.durationMs.takeIf { it > 0 })
             .filter { it > 0 }
             .minOrNull() ?: 0L
@@ -101,9 +100,10 @@ object AutoMixPlanner {
         } else {
             plan
         }
-        val fade = minOf(guarded.fadeMs, end, incomingRunway).coerceAtLeast(0L)
-        val maxCue = (incomingRunway - fade).coerceAtLeast(0L)
+        // Never shorter than the plain crossfade the user has set.
+        val fade = minOf(maxOf(guarded.fadeMs, fallbackFadeMs), end, incomingRunway).coerceAtLeast(0L)
         val audibleStart = next?.audibleStartMs?.coerceAtLeast(0L) ?: 0L
+        val maxCue = minOf(incomingRunway - fade, audibleStart + AutoMixTransition.MAX_INTRO_CUE_MS).coerceAtLeast(0L)
         val cue = if (audibleStart <= maxCue && current?.outroAnalyzed != false) {
             guarded.incomingCueMs.coerceIn(audibleStart, maxCue)
         } else {
