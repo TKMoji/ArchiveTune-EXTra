@@ -212,5 +212,7 @@
     <string name="update_notice_title">This update changed settings you use</string>
     <string name="update_notice_intro">These are turned on for you.</string>
     <string name="restore_change_automix_end">Smart DJ Automix mix points</string>
-    <string name="restore_change_automix_end_advice">Mixes now finish where the song ends and are never shorter than your Crossfade duration. Nothing to change.</string>
+    <string name="restore_change_automix_end_advice">Mixes now finish where the song ends. Nothing to change.</string>
+    <string name="restore_change_automix_blend">Smart DJ Automix blending</string>
+    <string name="restore_change_automix_blend_advice">Songs with close tempos are beat-matched, including with Filter-Ride. Others now fade like your normal Crossfade. Nothing to change.</string>
 </resources>

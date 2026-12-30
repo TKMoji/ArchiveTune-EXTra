@@ -706,6 +706,8 @@ class MusicService :
     private var secondaryCrossfadePlayer: ExoPlayer? = null
     private var secondaryCrossfadeTarget: CrossfadeTarget? = null
     private var secondaryCrossfadePlan: AutoMixPlan? = null
+    // How long a second player takes from play() to sound, learned from each beat-matched mix.
+    private var incomingStartLagMs = 80L
     private var isCrossfading = false
     private var crossfadeHandoffInProgress = false
     private var crossfadeBaseVolume = 1f
@@ -3062,7 +3064,8 @@ class MusicService :
 
         crossfadeTriggerJob =
             scope.launch {
-                val triggerAt = plan.transitionStartMs
+                // Beats only line up if the next song is already sounding when the mix begins.
+                val triggerAt = plan.transitionStartMs - if (plan.beatMatched) incomingStartLagMs else 0L
                 val albumId = player.getMediaItemAt(target.index).metadata?.album?.id
                 secondaryAutomixFilter.normalization = if (replayMode == ReplayGainMode.OFF) 1f
                     else withContext(Dispatchers.IO) { gainFor(target.mediaId, albumId) }
@@ -3436,19 +3439,16 @@ class MusicService :
 
                     crossfadeIncomingCueMs = plan.incomingCueMs
                     val style =
-                        if (plan.style == AutoMixStyle.DJ_BLEND &&
+                        if (plan.beatMatched &&
                             startPosition - plan.transitionStartMs > AutoMixTransition.MAX_CUE_CORRECTION_MS
                         ) AutoMixStyle.EQUAL_POWER else plan.style
                     activeCrossfadeStyle = style
-                    val canWarpTempo = style == AutoMixStyle.DJ_BLEND &&
+                    val canWarpTempo = style != AutoMixStyle.EQUAL_POWER &&
                         kotlin.math.abs(plan.incomingPlaybackRate - 1.0) > 1e-4
                     isCrossfadeTempoWarping = canWarpTempo
                     if (canWarpTempo) {
                         incomingPlayer.playbackParameters =
-                            PlaybackParameters(
-                                (basePlaybackParams.speed * plan.incomingPlaybackRate.toFloat()).coerceIn(0.25f, 4f),
-                                basePlaybackParams.pitch,
-                            )
+                            tempoMatchedParameters(basePlaybackParams, plan.incomingPlaybackRate)
                     } else {
                         incomingPlayer.playbackParameters = basePlaybackParams
                     }
@@ -3465,6 +3465,7 @@ class MusicService :
 
                     var waitingForIncomingSinceMs: Long? = null
                     var appliedWarpRate = plan.incomingPlaybackRate
+                    var measureStartLag = plan.beatMatched && style != AutoMixStyle.EQUAL_POWER
                     while (isActive) {
                         if (player.currentMediaItem?.mediaId != outgoingMediaId ||
                             resolveCrossfadeTarget() != target
@@ -3509,15 +3510,25 @@ class MusicService :
                                 waitingForIncomingSinceMs = null
                                 crossfadeProgress =
                                     fadeClock.progress(player.currentPosition)
+                                if (measureStartLag && incomingPlayer.currentPosition - plan.incomingCueMs >= 500L) {
+                                    measureStartLag = false
+                                    val expectedMs = plan.incomingCueMs +
+                                        (player.currentPosition - plan.transitionStartMs) * plan.incomingPlaybackRate
+                                    val behindMs = expectedMs.toLong() - incomingPlayer.currentPosition
+                                    // A large gap is a stall rather than the usual start-up time.
+                                    if (kotlin.math.abs(behindMs) < 400L) {
+                                        incomingStartLagMs = (incomingStartLagMs + behindMs / 2).coerceIn(0L, 300L)
+                                    }
+                                    Timber.tag(TAG).d("AutoMix beat offset=%d nextLead=%d", behindMs, incomingStartLagMs)
+                                }
                                 if (canWarpTempo && crossfadeProgress > 0.72f) {
                                     val rate = AutoMixTransition.tempoRate(plan.incomingPlaybackRate, crossfadeProgress.toDouble())
                                     // Every speed change restarts the time stretcher, so change it in steps.
-                                    if (kotlin.math.abs(rate - appliedWarpRate) >= CROSSFADE_WARP_STEP) {
-                                        appliedWarpRate = rate
-                                        incomingPlayer.playbackParameters = PlaybackParameters(
-                                            (basePlaybackParams.speed * rate.toFloat()).coerceIn(0.25f, 4f),
-                                            basePlaybackParams.pitch,
-                                        )
+                                    val backToNormal = kotlin.math.abs(rate - 1.0) < 1e-9 && appliedWarpRate != 1.0
+                                    if (backToNormal || kotlin.math.abs(rate - appliedWarpRate) >= CROSSFADE_WARP_STEP) {
+                                        appliedWarpRate = if (backToNormal) 1.0 else rate
+                                        incomingPlayer.playbackParameters =
+                                            tempoMatchedParameters(basePlaybackParams, appliedWarpRate)
                                     }
                                 }
 
@@ -3553,6 +3564,18 @@ class MusicService :
                 }
             }
     }
+
+    /**
+     * Speed and pitch move together, so the audio is only resampled, like a DJ's pitch fader.
+     * Changing speed alone time-stretches it, which repeats slivers of sound.
+     */
+    private fun tempoMatchedParameters(
+        base: PlaybackParameters,
+        rate: Double,
+    ) = PlaybackParameters(
+        (base.speed * rate.toFloat()).coerceIn(0.25f, 4f),
+        (base.pitch * rate.toFloat()).coerceIn(0.25f, 4f),
+    )
 
     /** True once the main player has stopped by itself at the end of the outgoing song. */
     private fun hasOutgoingSongEnded(transitionEndMs: Long): Boolean {
@@ -3635,7 +3658,9 @@ class MusicService :
                     delay(CROSSFADE_HANDOFF_SETTLE_MS)
                     val aheadMs = player.currentPosition - incomingPlayer.currentPosition
                     if (aheadMs in -CROSSFADE_HANDOFF_MAX_BEHIND_MS..CROSSFADE_HANDOFF_MAX_AHEAD_MS) break
-                    seekLeadMs = (seekLeadMs + CROSSFADE_HANDOFF_AIM_AHEAD_MS - aheadMs).coerceIn(0L, 3_000L)
+                    // Smaller corrections later on, so uneven seek times don't swing back and forth.
+                    val missMs = CROSSFADE_HANDOFF_AIM_AHEAD_MS - aheadMs
+                    seekLeadMs = (seekLeadMs + if (attempt < 3) missMs else missMs * 2 / 3).coerceIn(0L, 3_000L)
                     player.seekTo(targetIndex, incomingPlayer.currentPosition + seekLeadMs)
                     if (!awaitPrimaryCrossfadeHandoffReady(incomingPlayer)) {
                         abortCrossfadeAndResumePrimary("primary_resync_not_ready")
@@ -10807,11 +10832,11 @@ class MusicService :
         const val CROSSFADE_MIX_STALL_MS = 600L
         const val CROSSFADE_END_SLACK_MS = 1_500L
         const val CROSSFADE_REPEAT_TOLERANCE_MS = 1_000L
-        const val CROSSFADE_HANDOFF_ATTEMPTS = 6
+        const val CROSSFADE_HANDOFF_ATTEMPTS = 10
         const val CROSSFADE_HANDOFF_SETTLE_MS = 120L
-        const val CROSSFADE_HANDOFF_AIM_AHEAD_MS = 60L
-        const val CROSSFADE_HANDOFF_MAX_BEHIND_MS = 20L
-        const val CROSSFADE_HANDOFF_MAX_AHEAD_MS = 160L
+        const val CROSSFADE_HANDOFF_AIM_AHEAD_MS = 15L
+        const val CROSSFADE_HANDOFF_MAX_BEHIND_MS = 10L
+        const val CROSSFADE_HANDOFF_MAX_AHEAD_MS = 40L
         const val AUDIO_MIN_BUFFER_US = 400_000
         const val AUDIO_UNDERRUN_LIMIT = 4
         const val AUDIO_UNDERRUN_WINDOW_MS = 10_000L

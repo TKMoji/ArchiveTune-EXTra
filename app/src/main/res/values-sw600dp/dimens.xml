@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- On tablets dialogs stop at Material's widest dialog. -->
+    <item name="dialog_min_width_minor" type="dimen">560dp</item>
+    <item name="dialog_min_width_major" type="dimen">560dp</item>
+</resources>

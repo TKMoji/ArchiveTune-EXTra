@@ -26,11 +26,18 @@ object AutoMixPlanner {
         gaplessAlbum: Boolean,
         preferredStyle: String = "auto",
     ): AutoMixPlan {
-        val canBlend = preferredStyle !in setOf("filter_ride", "equal_power", "gapless")
+        val canBlend = preferredStyle !in setOf("equal_power", "gapless")
+        val filterRide = preferredStyle == "filter_ride"
         if (!gaplessAlbum && canBlend && current?.isUsable == true && next?.isUsable == true) {
             AutoMixTransition.beatBlend(
                 current, next, currentTrack.durationMs, nextTrack.durationMs, positionMs, minFadeMs,
-            )?.let { return it }
+            )?.let { blend ->
+                return if (filterRide) {
+                    blend.copy(style = AutoMixStyle.DJ_FILTER, bassSwap = false, reason = "beat matched filter")
+                } else {
+                    blend
+                }
+            }
         }
         val (curScalars, curMixIn, curMixOut, curEnergy, curVocal) = packAnalysis(current?.takeIf { it.outroAnalyzed })
         val (nxtScalars, nxtMixIn, nxtMixOut, nxtEnergy, nxtVocal) = packAnalysis(next)
@@ -81,40 +88,10 @@ object AutoMixPlanner {
             markerVisible = nums[10] > 0.5,
         )
         if (plan.style == AutoMixStyle.GAPLESS || plan.blocked) return plan
-        // The native planner can finish a mix seconds before the song does, which cuts it off.
-        val end = AutoMixTransition.songEndMs(current, currentTrack.durationMs)
-        val nextEnd = listOfNotNull(next?.contentEndMs, nextTrack.durationMs.takeIf { it > 0 })
-            .filter { it > 0 }
-            .minOrNull() ?: 0L
-        val incomingRunway = if (nextEnd > 0) nextEnd - AutoMixTransition.END_GUARD_MS else Long.MAX_VALUE
-        val confidence = maxOf(current?.beatConfidence ?: 0.0, next?.beatConfidence ?: 0.0)
-        val guarded = if (canBlend && plan.style == AutoMixStyle.DJ_FILTER &&
-            (confidence < 0.20 || plan.vocalOverlap > 0.65)
-        ) {
-            plan.copy(
-                style = AutoMixStyle.EQUAL_POWER,
-                reason = if (confidence < 0.20) "low beat confidence" else "vocal overlap",
-                fadeMs = minOf(plan.fadeMs, fallbackFadeMs),
-                filterSweep = 0.0,
-            )
-        } else {
-            plan
-        }
-        // Never shorter than the plain crossfade the user has set.
-        val fade = minOf(maxOf(guarded.fadeMs, fallbackFadeMs), end, incomingRunway).coerceAtLeast(0L)
-        val audibleStart = next?.audibleStartMs?.coerceAtLeast(0L) ?: 0L
-        val maxCue = minOf(incomingRunway - fade, audibleStart + AutoMixTransition.MAX_INTRO_CUE_MS).coerceAtLeast(0L)
-        val cue = if (audibleStart <= maxCue && current?.outroAnalyzed != false) {
-            guarded.incomingCueMs.coerceIn(audibleStart, maxCue)
-        } else {
-            0L
-        }
-        return guarded.copy(
-            blocked = fade < minFadeMs,
-            transitionStartMs = end - fade,
-            transitionEndMs = end,
-            fadeMs = fade,
-            incomingCueMs = cue,
+        // Without matched beats a long or stylised overlap is two rhythms fighting each other.
+        return AutoMixTransition.plainBlend(
+            plan, current, next, currentTrack.durationMs, nextTrack.durationMs,
+            fallbackFadeMs, minFadeMs, filterSweep = filterRide,
         )
     }
 

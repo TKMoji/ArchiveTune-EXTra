@@ -79,7 +79,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.PlaybackParameters
@@ -1503,7 +1502,6 @@ fun TempoPitchDialog(onDismiss: () -> Unit) {
 
     MaterialTheme(colorScheme = opaqueDialogScheme) {
         AlertDialog(
-            properties = DialogProperties(usePlatformDefaultWidth = false),
             onDismissRequest = onDismiss,
             containerColor = opaqueDialogScheme.surfaceContainerHigh,
             title = {

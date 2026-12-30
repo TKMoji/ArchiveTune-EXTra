@@ -1376,6 +1376,8 @@ private fun SearchLyricsInputDialog(
             tonalElevation = AlertDialogDefaults.TonalElevation,
             modifier =
                 Modifier
+                    .padding(horizontal = 24.dp)
+                    .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .heightIn(max = maximumDialogHeight),
         ) {

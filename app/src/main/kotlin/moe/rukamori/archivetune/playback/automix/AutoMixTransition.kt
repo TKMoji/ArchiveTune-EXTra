@@ -21,8 +21,8 @@ internal object AutoMixTransition {
     const val MAX_CUE_CORRECTION_MS = 160L
 
     private const val MAX_BLEND_MS = 18_000L
-    private const val MIN_TEMPO_RATE = 0.92
-    private const val MAX_TEMPO_RATE = 1.08
+    private const val MIN_TEMPO_RATE = 0.96
+    private const val MAX_TEMPO_RATE = 1.04
 
     /** Where the song stops being audible. A mix that finishes before this cuts the song off. */
     fun songEndMs(analysis: AutoMixAnalysis?, durationMs: Long): Long {
@@ -31,6 +31,49 @@ internal object AutoMixTransition {
         val silence = analysis.energyCurve.average().toFloat() * SILENCE_RATIO
         val audibleEnd = (analysis.energyCurve.indexOfLast { it > silence } + 1) * AUTO_MIX_CURVE_STEP_MS
         return maxOf(audibleEnd, analysis.contentEndMs).coerceIn(0L, mediaEnd)
+    }
+
+    /** Where the song first becomes audible. Only leading silence is skipped, never a quiet intro. */
+    fun songStartMs(analysis: AutoMixAnalysis?): Long {
+        if (analysis == null) return 0L
+        val audible = analysis.audibleStartMs.coerceAtLeast(0L)
+        if (analysis.energyCurve.isEmpty()) return audible
+        val silence = analysis.energyCurve.average().toFloat() * SILENCE_RATIO
+        val first = analysis.energyCurve.indexOfFirst { it > silence }.coerceAtLeast(0) * AUTO_MIX_CURVE_STEP_MS
+        return minOf(audible, first)
+    }
+
+    /**
+     * The mix for songs whose beats can't be lined up: the plain Crossfade, ending with the
+     * outgoing song, with the next one starting from its beginning.
+     */
+    fun plainBlend(
+        base: AutoMixPlan,
+        current: AutoMixAnalysis?,
+        next: AutoMixAnalysis?,
+        currentDurationMs: Long,
+        nextDurationMs: Long,
+        crossfadeMs: Long,
+        minFadeMs: Long,
+        filterSweep: Boolean,
+    ): AutoMixPlan {
+        val end = songEndMs(current, currentDurationMs)
+        val nextEnd = listOfNotNull(next?.contentEndMs, nextDurationMs).filter { it > 0 }.minOrNull() ?: 0L
+        val runway = if (nextEnd > 0) nextEnd - END_GUARD_MS else Long.MAX_VALUE
+        val fade = minOf(crossfadeMs, end, runway).coerceAtLeast(0L)
+        return base.copy(
+            blocked = fade < minFadeMs,
+            reason = if (filterSweep) "filter ride" else "crossfade",
+            style = if (filterSweep) AutoMixStyle.DJ_FILTER else AutoMixStyle.EQUAL_POWER,
+            transitionStartMs = end - fade,
+            transitionEndMs = end,
+            fadeMs = fade,
+            incomingCueMs = songStartMs(next).takeIf { it <= runway - fade } ?: 0L,
+            incomingPlaybackRate = 1.0,
+            bassSwap = false,
+            filterSweep = if (filterSweep) base.filterSweep else 0.0,
+            beatMatched = false,
+        )
     }
 
     fun matchingRate(current: AutoMixAnalysis, next: AutoMixAnalysis): Double? {
@@ -63,10 +106,8 @@ internal object AutoMixTransition {
         val end = songEndMs(current, currentDurationMs)
         val nextEnd = minOf(next.contentEndMs, nextDurationMs.takeIf { it > 0 } ?: next.durationMs) - END_GUARD_MS
         if (end < minFadeMs || nextEnd < minFadeMs) return null
-        val audibleStart = next.audibleStartMs.coerceAtLeast(0)
-        val introLimit = minOf(audibleStart + MAX_INTRO_CUE_MS, nextEnd)
-        val introAnchor = (next.mixInCandidatesMs + next.introEndMs)
-            .firstOrNull { it in audibleStart..introLimit } ?: audibleStart
+        val songStart = songStartMs(next)
+        val introLimit = minOf(songStart + MAX_INTRO_CUE_MS, nextEnd)
         val finalFade = current.finalFadeOnsetMs.takeIf { it in (end - MAX_BLEND_MS) until end }
         val outro = current.outroStartMs.coerceIn(maxOf(0L, end - MAX_BLEND_MS), end)
         val anchors = listOfNotNull(finalFade) + current.mixOutCandidatesMs.filter { it in outro until end } + outro
@@ -80,9 +121,10 @@ internal object AutoMixTransition {
                 if (start < 0 || start < positionMs - MAX_CUE_CORRECTION_MS) continue
                 val fade = end - start
                 val latestCue = minOf(introLimit, nextEnd - ceil(fade * maxOf(rate, 1.0)).toLong())
-                if (latestCue < audibleStart) continue
-                val cue = listOf(gridAtOrAfter(introAnchor, next, 4), gridAtOrAfter(introAnchor, next), gridAtOrAfter(audibleStart, next))
-                    .firstOrNull { it in audibleStart..latestCue } ?: continue
+                if (latestCue < songStart) continue
+                // The next song comes in on its first downbeat, without jumping into its intro.
+                val cue = listOf(gridAtOrAfter(songStart, next, 4), gridAtOrAfter(songStart, next))
+                    .firstOrNull { it in songStart..latestCue } ?: continue
                 val overlap = (0..beats).map { beat ->
                     val offset = (beat * current.beatIntervalMs).roundToLong()
                     minOf(current.vocalAt(start + offset), next.vocalAt(cue + (offset * rate).roundToLong())).toDouble()
@@ -111,6 +153,7 @@ internal object AutoMixTransition {
                     filterSweep = 0.0,
                     vocalOverlap = overlap,
                     markerVisible = true,
+                    beatMatched = true,
                 )
             }
         }
@@ -129,8 +172,9 @@ internal object AutoMixTransition {
         return (phase + floor((anchor - phase) / interval) * interval).roundToLong()
     }
 
+    // Back at normal speed before the mix ends, so the switch to the main player is steady.
     fun tempoRate(initial: Double, progress: Double): Double =
-        initial + (1.0 - initial) * smoothStep((progress - 0.72) / 0.28)
+        initial + (1.0 - initial) * smoothStep((progress - 0.72) / 0.2)
 
     fun bassCutoffs(progress: Double, swapAt: Double): Pair<Double, Double> {
         val swap = smoothStep((progress - swapAt + 0.055) / 0.11)

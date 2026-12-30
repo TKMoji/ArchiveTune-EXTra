@@ -2619,7 +2619,7 @@
     <string name="smart_dj_tempo">%1$d BPM</string>
     <string name="smart_dj_automix_mode_title">Smart DJ Transition Style</string>
     <string name="smart_dj_automix_mode_auto">Auto</string>
-    <string name="smart_dj_automix_mode_auto_desc">Choose DJ blend, filter ride, or equal power automatically</string>
+    <string name="smart_dj_automix_mode_auto_desc">Beat-matched blend when tempos are close, otherwise a normal crossfade</string>
     <string name="smart_dj_automix_mode_dj_blend">DJ Blend</string>
     <string name="smart_dj_automix_mode_dj_blend_desc">Beat-matched tempo blend with bass swap</string>
     <string name="smart_dj_automix_mode_filter_ride">Filter Ride</string>

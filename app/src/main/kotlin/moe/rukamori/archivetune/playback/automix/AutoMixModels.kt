@@ -136,6 +136,8 @@ data class AutoMixPlan(
 
     val vocalOverlap: Double,
     val markerVisible: Boolean,
+    /** The two songs' beats are lined up, so the next one has to start exactly on time. */
+    val beatMatched: Boolean = false,
 ) {
     /** True when a player prepared for [other] can be used for this plan as it is. */
     fun sameWindowAs(other: AutoMixPlan): Boolean =

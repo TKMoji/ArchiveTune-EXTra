@@ -41,6 +41,7 @@ class AutoMixTransitionTest {
         introEndMs = 1_120,
         mixInCandidatesMs = listOf(700, 1_120),
         introKey = AutoMixKey(9, true),
+        energyCurve = List(240) { if (it < 4) 0.0f else 0.4f },
     )
 
     @Test
@@ -81,12 +82,12 @@ class AutoMixTransitionTest {
             current.copy(bpm = outgoing),
             next.copy(bpm = incoming),
         )
-        assertEquals(0.92, match(92.0, 100.0)!!, 1e-9)
-        assertEquals(1.08, match(108.0, 100.0)!!, 1e-9)
+        assertEquals(0.96, match(96.0, 100.0)!!, 1e-9)
+        assertEquals(1.04, match(104.0, 100.0)!!, 1e-9)
         assertEquals(1.0, match(120.0, 60.0)!!, 1e-9)
         assertEquals(1.0, match(90.0, 180.0)!!, 1e-9)
-        assertNull(match(91.9, 100.0))
-        assertNull(match(108.1, 100.0))
+        assertNull(match(95.9, 100.0))
+        assertNull(match(104.1, 100.0))
         assertNull(match(Double.NaN, 100.0))
         assertNull(AutoMixTransition.matchingRate(current.copy(beatConfidence = 0.44), next))
     }
@@ -99,7 +100,8 @@ class AutoMixTransitionTest {
         assertEquals(2_050L, plan.incomingCueMs)
         assertEquals(59_850L, plan.transitionEndMs)
         assertEquals(3_000.0 / 8_250.0, plan.bassSwapFraction, 1e-9)
-        assertTrue(plan.incomingCueMs >= next.audibleStartMs)
+        assertTrue(plan.incomingCueMs >= AutoMixTransition.songStartMs(next))
+        assertTrue(plan.beatMatched)
 
         val tight = AutoMixTransition.beatBlend(current, next, 58_000, 10_100, 10_000, 2_000)
         assertNotNull(tight)
@@ -130,10 +132,27 @@ class AutoMixTransitionTest {
     }
 
     @Test
+    fun unmatchedSongsGetThePlainCrossfade() {
+        val base = AutoMixPlan.fallback(12_000, 40_000, "native")
+        val plan = AutoMixTransition.plainBlend(base, current, next, 60_000, 60_000, 5_000, 500, filterSweep = false)
+        assertEquals(AutoMixStyle.EQUAL_POWER, plan.style)
+        assertEquals(54_850L, plan.transitionStartMs)
+        assertEquals(59_850L, plan.transitionEndMs)
+        assertEquals(5_000L, plan.fadeMs)
+        assertEquals(1_000L, plan.incomingCueMs)
+        assertEquals(1.0, plan.incomingPlaybackRate, 0.0)
+        assertFalse(plan.beatMatched)
+        val swept = AutoMixTransition.plainBlend(base, current, null, 60_000, 60_000, 5_000, 500, filterSweep = true)
+        assertEquals(AutoMixStyle.DJ_FILTER, swept.style)
+        assertEquals(0L, swept.incomingCueMs)
+    }
+
+    @Test
     fun transitionCurvesStayBoundedAndContinuous() {
         val rate = 1.10
         assertEquals(rate, AutoMixTransition.tempoRate(rate, 0.72), 1e-9)
-        assertEquals(1.05, AutoMixTransition.tempoRate(rate, 0.86), 1e-9)
+        assertEquals(1.05, AutoMixTransition.tempoRate(rate, 0.82), 1e-9)
+        assertEquals(1.0, AutoMixTransition.tempoRate(rate, 0.92), 1e-9)
         assertEquals(1.0, AutoMixTransition.tempoRate(rate, 1.1), 1e-9)
 
         val (bassOutStart, bassInStart) = AutoMixTransition.bassCutoffs(0.0, 0.6)

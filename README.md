@@ -2,7 +2,7 @@
 
 A personal fork of [ArchiveTune Extended](https://github.com/S1LOnik/ArchiveTune-Extended), made to suit my own preferences and add a few features I wanted.
 
-**Version 16.0.5**, currently based on ArchiveTune Extended 16.7.9.
+**Version 16.0.6**, currently based on ArchiveTune Extended 16.7.9.
 
 ## 🤖 AI disclaimer
 
@@ -32,11 +32,11 @@ For the full list of inherited features, see [ArchiveTune Extended](https://gith
 
 ## 🛠️ Minor changes and fixes
 
-- **Playback:** changes to reduce crackling audio, fixes for crossfade and Automix repeating, cutting songs off early or sounding rough, and for “Now Playing” showing on other songs.
+- **Playback:** changes to reduce crackling audio, fixes for crossfade and Automix repeating, cutting songs off early or sounding rough (beats are now matched without time-stretching), and for “Now Playing” showing on other songs.
 - **Search:** clear matches are listed first.
 - **Library:** pinned Library chip, long-press menu for recently played songs, a local files switch for My Top playlists, fewer duplicate local albums, and no automatic scan the first time you open Local files.
 - **Settings:** previously search-only pages (including App icon) are now listed, search entries that led nowhere were removed, and a restart prompt appears where needed.
-- **Interface:** separate app and notification icons, a reorganized About page, see-through dialogs fixed, and a cleaner look for the screens added in EXTra.
+- **Interface:** separate app and notification icons, a reorganized About page, see-through and edge-to-edge dialogs fixed, and a cleaner look for the screens added in EXTra.
 - **Maintenance:** update checks point to this repository, sign-in loop and canvas background fixes, and diagnostics in Developer settings.
 
 ## 📥 Download
