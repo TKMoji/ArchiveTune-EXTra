@@ -2,7 +2,7 @@
 
 A personal fork of [ArchiveTune Extended](https://github.com/S1LOnik/ArchiveTune-Extended), made to suit my own preferences and add a few features I wanted.
 
-**Version 16.0.6**, currently based on ArchiveTune Extended 16.7.9.
+**Version 16.0.7**, currently based on ArchiveTune Extended 16.7.9.
 
 ## 🤖 AI disclaimer
 
@@ -24,7 +24,8 @@ There is currently no difference in features between the two, only the package n
 - **Local files:** browse by folder, album or artist.
 - **Channel search:** find regular YouTube channels too, or paste a channel link to open its page.
 - **Disable device connections:** turn off Google Cast, Android Auto, Automotive and ArchiveTune Connect. Bluetooth keeps working.
-- **Stream error recovery:** save your account, then log out and back in from the player when a retry doesn’t help.
+- **Stream error recovery:** when YouTube blocks a song, the app saves your account and signs you back in by itself, with no login screen.
+- **History switch on Home:** an incognito button to pause listen and search history.
 - **Automatic DNS switching:** tries another DNS server when one fails.
 - **Settings notes:** after restoring a backup or updating, see which settings are new, moved or changed.
 

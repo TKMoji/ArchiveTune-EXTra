@@ -1,16 +1,10 @@
 package moe.rukamori.archivetune.ui.player
 
 import android.content.Context
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.res.stringResource
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import moe.rukamori.archivetune.R
+import moe.rukamori.archivetune.auth.YouTubeLoginRepository
 import moe.rukamori.archivetune.constants.AccountChannelHandleKey
 import moe.rukamori.archivetune.constants.AccountEmailKey
 import moe.rukamori.archivetune.constants.AccountNameKey
@@ -20,13 +14,12 @@ import moe.rukamori.archivetune.constants.SavedAccountsKey
 import moe.rukamori.archivetune.constants.SelectedYtmPlaylistsKey
 import moe.rukamori.archivetune.constants.VisitorDataKey
 import moe.rukamori.archivetune.constants.YtmSyncKey
+import moe.rukamori.archivetune.innertube.YouTube
 import moe.rukamori.archivetune.utils.SavedAccount
-import moe.rukamori.archivetune.utils.clearPlaybackAuthSession
 import moe.rukamori.archivetune.utils.clearWebAuthSession
 import moe.rukamori.archivetune.utils.dataStore
 import moe.rukamori.archivetune.utils.decodeSavedAccounts
 import moe.rukamori.archivetune.utils.encodeSavedAccounts
-import moe.rukamori.archivetune.utils.rememberPreference
 import java.util.UUID
 
 /** True when [account] is the signed-in account, even if its cookie has since been refreshed. */
@@ -52,61 +45,38 @@ private fun Preferences.currentAccount(): SavedAccount =
         selectedYtmPlaylists = this[SelectedYtmPlaylistsKey].orEmpty(),
     )
 
-/** Saves the signed-in account (or refreshes its saved copy), then signs it out. */
-suspend fun saveAccountAndLogOut(context: Context) {
-    context.dataStore.edit { preferences ->
-        val current = preferences.currentAccount()
-        if (current.innerTubeCookie.isNotBlank()) {
-            val saved = decodeSavedAccounts(preferences[SavedAccountsKey].orEmpty())
-            val index =
-                saved.indexOfFirst {
-                    isSameAccount(it, current.innerTubeCookie, current.email, current.channelHandle)
-                }
-            val updated =
-                if (index < 0) {
-                    saved + current
-                } else {
-                    saved.toMutableList().also { it[index] = current.copy(id = saved[index].id) }
-                }
-            preferences[SavedAccountsKey] = encodeSavedAccounts(updated)
+/** Puts the signed-in account in the account switcher, or refreshes its copy there. */
+private fun MutablePreferences.saveCurrentAccount(): SavedAccount? {
+    val current = currentAccount()
+    if (current.innerTubeCookie.isBlank()) return null
+    val saved = decodeSavedAccounts(this[SavedAccountsKey].orEmpty())
+    val index =
+        saved.indexOfFirst {
+            isSameAccount(it, current.innerTubeCookie, current.email, current.channelHandle)
         }
-        preferences.clearPlaybackAuthSession()
-    }
-    clearWebAuthSession(context)
+    val account = if (index < 0) current else current.copy(id = saved[index].id)
+    val updated = if (index < 0) saved + account else saved.toMutableList().also { it[index] = account }
+    this[SavedAccountsKey] = encodeSavedAccounts(updated)
+    return account
 }
 
-/** Asks before signing out, and says to save the account first when it has not been saved. */
-@Composable
-fun ReloginDialog(
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val (savedAccountsJson) = rememberPreference(SavedAccountsKey, "")
-    val (cookie) = rememberPreference(InnerTubeCookieKey, "")
-    val (email) = rememberPreference(AccountEmailKey, "")
-    val (channelHandle) = rememberPreference(AccountChannelHandleKey, "")
-    val isSaved =
-        remember(savedAccountsJson, cookie, email, channelHandle) {
-            decodeSavedAccounts(savedAccountsJson).any { isSameAccount(it, cookie, email, channelHandle) }
-        }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(stringResource(if (isSaved) R.string.relogin_title else R.string.relogin_save_first_title))
-        },
-        text = {
-            Text(stringResource(if (isSaved) R.string.relogin_saved_message else R.string.relogin_unsaved_message))
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(if (isSaved) R.string.relogin_confirm else R.string.relogin_save_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.cancel))
-            }
-        },
-    )
+/**
+ * Logs out and back in with the saved account, without the login screen: the account is saved,
+ * what is tied to the old session is dropped, and the saved cookie is signed in again with new
+ * visitor data. The current sign-in is only replaced once that has worked, so a failed attempt
+ * never leaves the user logged out.
+ */
+suspend fun refreshSignIn(
+    context: Context,
+    loginRepository: YouTubeLoginRepository,
+): Boolean {
+    var account: SavedAccount? = null
+    context.dataStore.edit { account = it.saveCurrentAccount() }
+    val saved = account ?: return false
+    val visitorData = YouTube.visitorData().getOrNull() ?: return false
+    clearWebAuthSession(context)
+    val previousAuthState = YouTube.authState
+    val result = loginRepository.switchSavedAccount(saved.copy(visitorData = visitorData))
+    if (result.isFailure) YouTube.authState = previousAuthState
+    return result.isSuccess
 }

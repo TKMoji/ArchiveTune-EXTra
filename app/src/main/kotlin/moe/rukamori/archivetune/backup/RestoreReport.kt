@@ -52,7 +52,7 @@ data class SettingsChange(
 
 // Add an entry here whenever a release adds, removes, moves or changes the meaning of a setting.
 // 182 = v16.0, 183 = v16.0.1, 184 = v16.0.2, 185 = v16.0.3, 186 = v16.0.4, 187 = v16.0.5,
-// 188 = v16.0.6.
+// 188 = v16.0.6, 189 = v16.0.7.
 // Give [SettingsChange.inUse] to anything removed, moved or changed, for the after-update notice.
 private val SETTINGS_CHANGES =
     listOf(

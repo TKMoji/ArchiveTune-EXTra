@@ -9,6 +9,9 @@
 
 package moe.rukamori.archivetune
 
+import moe.rukamori.archivetune.ui.component.SwitchPreference
+import moe.rukamori.archivetune.ui.component.DefaultDialog
+import moe.rukamori.archivetune.constants.PauseListenHistoryKey
 import moe.rukamori.archivetune.ui.component.UpdateNoticeDialog
 import moe.rukamori.archivetune.backup.UpdateNoticeStore
 import moe.rukamori.archivetune.backup.SettingsChange
@@ -2417,6 +2420,9 @@ class MainActivity : ComponentActivity() {
                                                             modifier = Modifier.width(44.dp),
                                                         )
                                                     }
+                                                    if (navBackStackEntry?.destination?.route == Screens.Home.route) {
+                                                        HistoryPauseButton()
+                                                    }
                                                     TranslucentTopAppBarIconButton(
                                                         onClick = { navController.navigate("history") },
                                                     ) {
@@ -3855,6 +3861,7 @@ private const val TopAppBarIconButtonContainerAlpha = 0.48f
 @Composable
 private fun TranslucentTopAppBarIconButton(
     onClick: () -> Unit,
+    highlighted: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     IconButton(
@@ -3863,13 +3870,60 @@ private fun TranslucentTopAppBarIconButton(
         colors =
             IconButtonDefaults.iconButtonColors(
                 containerColor =
-                    MaterialTheme.colorScheme.surfaceContainerHighest.copy(
-                        alpha = TopAppBarIconButtonContainerAlpha,
-                    ),
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (highlighted) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = TopAppBarIconButtonContainerAlpha)
+                    },
+                contentColor =
+                    if (highlighted) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
             ),
         content = content,
     )
+}
+
+/** Incognito button on Home, filled while listen or search history is paused. */
+@Composable
+private fun HistoryPauseButton() {
+    var pauseListenHistory by rememberPreference(PauseListenHistoryKey, defaultValue = false)
+    var pauseSearchHistory by rememberPreference(PauseSearchHistoryKey, defaultValue = false)
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+
+    TranslucentTopAppBarIconButton(
+        onClick = { showDialog = true },
+        highlighted = pauseListenHistory || pauseSearchHistory,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.incognito),
+            contentDescription = stringResource(R.string.pause_history_title),
+        )
+    }
+
+    if (showDialog) {
+        DefaultDialog(
+            onDismiss = { showDialog = false },
+            icon = { Icon(painterResource(R.drawable.incognito), null) },
+            title = { Text(stringResource(R.string.pause_history_title)) },
+            buttons = {
+                TextButton(onClick = { showDialog = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+        ) {
+            SwitchPreference(
+                title = { Text(stringResource(R.string.pause_listen_history)) },
+                icon = { Icon(painterResource(R.drawable.history), null) },
+                checked = pauseListenHistory,
+                onCheckedChange = { pauseListenHistory = it },
+            )
+            SwitchPreference(
+                title = { Text(stringResource(R.string.pause_search_history)) },
+                icon = { Icon(painterResource(R.drawable.search_off), null) },
+                checked = pauseSearchHistory,
+                onCheckedChange = { pauseSearchHistory = it },
+            )
+        }
+    }
 }
 
 @Composable

@@ -9,6 +9,7 @@
 
 package moe.rukamori.archivetune.playback
 
+import moe.rukamori.archivetune.constants.InnerTubeCookieKey
 import moe.rukamori.archivetune.utils.notificationSmallIcon
 import androidx.media3.exoplayer.audio.DefaultAudioTrackBufferSizeProvider
 import moe.rukamori.archivetune.utils.RotatingDns
@@ -409,6 +410,12 @@ class MusicService :
     lateinit var resolveAudioStream: ResolveAudioStreamUseCase
 
     @Inject
+    lateinit var youTubeLoginRepository: moe.rukamori.archivetune.auth.YouTubeLoginRepository
+
+    @Inject
+    lateinit var youtubeiStreamRepository: moe.rukamori.archivetune.playback.stream.YoutubeiStreamRepository
+
+    @Inject
     lateinit var observePlaybackPreloadConfiguration: ObservePlaybackPreloadConfigurationUseCase
 
     @Inject
@@ -656,6 +663,8 @@ class MusicService :
     @Volatile
     private var lastLoginRecoveryPrompt: Pair<String, Long>? = null
     private val playbackStreamRecoveryTracker = PlaybackStreamRecoveryTracker()
+    private var lastSignInRefreshMs = 0L
+    private var signInRefreshRunning = false
     private val fallbackAttemptTracker = FallbackAttemptTracker()
     private val fallbackTimelineWindow = Timeline.Window()
     private var playbackErrorRecoveryJob: Job? = null
@@ -4453,6 +4462,54 @@ class MusicService :
     private fun Throwable.isMedia3ExtractorBoundsFailure(): Boolean =
         this is ArrayIndexOutOfBoundsException &&
             stackTrace.any { it.className.startsWith("androidx.media3.extractor") }
+
+    /**
+     * Refreshes the YouTube sign-in after YouTube blocked a stream. On its own it does this at
+     * most once in a while, so a block that signing in can't lift doesn't become a loop.
+     */
+    private suspend fun refreshSignInForPlayback(
+        mediaId: String,
+        automatic: Boolean,
+    ): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (automatic && lastSignInRefreshMs != 0L && now - lastSignInRefreshMs < SIGN_IN_REFRESH_COOLDOWN_MS) {
+            return false
+        }
+        if (signInRefreshRunning || dataStore.get(InnerTubeCookieKey, "").isBlank()) return false
+        signInRefreshRunning = true
+        lastSignInRefreshMs = now
+        Toast.makeText(this, R.string.relogin_running, Toast.LENGTH_SHORT).show()
+        val refreshed =
+            try {
+                moe.rukamori.archivetune.ui.player.refreshSignIn(applicationContext, youTubeLoginRepository)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (failure: Exception) {
+                Timber.tag("MusicService").w(failure, "Failed to sign in again")
+                false
+            } finally {
+                signInRefreshRunning = false
+            }
+        if (refreshed) {
+            resolveAudioStream.invalidate(mediaId)
+            YTPlayerUtils.invalidateCachedStreamUrls(mediaId)
+            YTPlayerUtils.clearPlaybackAuthCaches()
+            youtubeiStreamRepository.invalidateSessions()
+        } else {
+            Toast.makeText(this, R.string.relogin_failed, Toast.LENGTH_LONG).show()
+        }
+        return refreshed
+    }
+
+    /** "Log out and log in again" on the playback error screen. */
+    fun refreshSignInAndRetry() {
+        scope.launch {
+            val mediaId = player.currentMediaItem?.mediaId ?: return@launch
+            if (refreshSignInForPlayback(mediaId, automatic = false)) {
+                preparePlaybackFromSnapshot(capturePlaybackRecoverySnapshot())
+            }
+        }
+    }
 
     private fun retryPlaybackAfterStreamFailure(
         mediaId: String,
@@ -8613,6 +8670,12 @@ class MusicService :
                 Timber.tag("MusicService").i("Retrying playback for %s after bot-detection source error", currentMediaId)
                 if (preparePlaybackFromSnapshot(recoverySnapshot)) return
             }
+            // Still blocked after a plain retry: sign in again with the saved account.
+            if (refreshSignInForPlayback(currentMediaId, automatic = true)) {
+                if (!isCurrentPlaybackError(failure, error)) return
+                if (preparePlaybackFromSnapshot(capturePlaybackRecoverySnapshot())) return
+            }
+            if (!isCurrentPlaybackError(failure, error)) return
         }
 
         if (!isLocalMedia && !isFullyDownloadedMedia && YTPlayerUtils.isBadStreamPlayerResponseException(error)) {
@@ -10832,6 +10895,7 @@ class MusicService :
         const val CROSSFADE_MIX_STALL_MS = 600L
         const val CROSSFADE_END_SLACK_MS = 1_500L
         const val CROSSFADE_REPEAT_TOLERANCE_MS = 1_000L
+        const val SIGN_IN_REFRESH_COOLDOWN_MS = 10 * 60 * 1000L
         const val CROSSFADE_HANDOFF_ATTEMPTS = 10
         const val CROSSFADE_HANDOFF_SETTLE_MS = 120L
         const val CROSSFADE_HANDOFF_AIM_AHEAD_MS = 15L
